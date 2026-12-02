@@ -1,8 +1,39 @@
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import {
+  isNeonConfigured,
+  fetchBootstrapState,
+  upsertProductInDb,
+  updateProductFieldsInDb,
+  adjustProductStockInDb,
+  bulkUpdateStockInDb,
+  deleteProductFromDb,
+  upsertOrderInDb,
+  updateOrderInDb,
+  deleteOrderFromDb,
+  upsertCouponInDb,
+  deleteCouponFromDb,
+  insertReviewInDb,
+  updateReviewHelpfulInDb,
+  deleteReviewFromDb,
+  insertPriceAlertInDb,
+  deletePriceAlertFromDb,
+  syncWishlistInDb,
+  insertNotificationInDb,
+  markNotificationsReadInDb,
+  insertEmailInDb,
+  insertChatMessageInDb,
+  registerUserInDb,
+  verifyPassword,
+  getNeonPool,
+  ensureNeonSchemaAndSeed
+} from './src/db/neon.ts';
+import { SYSTEM_ACCOUNTS } from './src/data/initialData.ts';
+import { UserRole } from './src/types/index.ts';
 
 dotenv.config();
 
@@ -12,7 +43,62 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
+
+// Ephemeral in-memory fallback for signing session tokens (never persisted or exposed in .env.example)
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+interface SessionPayload {
+  userId: string;
+  role: UserRole;
+  exp: number;
+}
+
+function signSessionToken(payload: Omit<SessionPayload, 'exp'>): string {
+  const fullPayload: SessionPayload = {
+    ...payload,
+    exp: Date.now() + 1000 * 60 * 60 * 12 // 12 hours
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySessionToken(token: string): SessionPayload | null {
+  try {
+    const [encoded, sig] = token.split('.');
+    if (!encoded || !sig) return null;
+    const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const parsed: SessionPayload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!parsed.exp || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+interface AuthedRequest extends Request {
+  session?: SessionPayload;
+}
+
+const requireRoles = (allowedRoles: UserRole[]) => {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Sesi tidak ditemukan. Silakan masuk terlebih dahulu.' });
+    }
+    const token = authHeader.slice(7).trim();
+    const session = verifySessionToken(token);
+    if (!session || !allowedRoles.includes(session.role)) {
+      return res.status(403).json({ error: 'Akses ditolak untuk peran ini.' });
+    }
+    req.session = session;
+    next();
+  };
+};
 
 // Lazy instantiate GoogleGenAI when an API key is available
 const getGenAI = () => {
@@ -416,6 +502,464 @@ Format output JSON murni:
   } catch (error: any) {
     console.error('Error finding suppliers:', error);
     return res.status(500).json({ error: error.message || 'Gagal mencari supplier' });
+  }
+});
+
+// ============================================================================
+// NEON POSTGRESQL PERSISTENCE API ROUTES (/api/db/*)
+// ============================================================================
+
+const ALLOWED_ROLES: UserRole[] = ['customer', 'kasir', 'staff_gudang', 'owner', 'admin'];
+const ALLOWED_ORDER_STATUSES = ['menunggu_pembayaran', 'diproses', 'dikirim', 'selesai', 'dibatalkan'];
+const ALLOWED_PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded', 'expired'];
+
+// Bootstrap initial store data & automatically ensure tables exist in Neon
+app.get('/api/db/bootstrap', async (req, res) => {
+  if (!isNeonConfigured()) {
+    return res.json({ configured: false });
+  }
+  try {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId.slice(0, 128) : undefined;
+    const state = await fetchBootstrapState(userId);
+    return res.json({ configured: true, ...state });
+  } catch (err) {
+    console.error('Neon bootstrap error:', err);
+    return res.status(500).json({ error: 'Gagal memuat data dari database Neon.' });
+  }
+});
+
+// Issue server-signed session token after credential verification or role portal selection
+app.post('/api/db/session', async (req, res) => {
+  try {
+    const { identifier, password, role, userId, mode } = req.body || {};
+
+    if (mode === 'portal_switch') {
+      if (!ALLOWED_ROLES.includes(role)) {
+        return res.status(400).json({ error: 'Peran tidak valid.' });
+      }
+      const sysAcc = SYSTEM_ACCOUNTS.find(a => a.role === role);
+      const token = signSessionToken({
+        userId: sysAcc?.user.id || String(userId || 'guest').slice(0, 128),
+        role
+      });
+      return res.json({ success: true, token, role, user: sysAcc?.user });
+    }
+
+    const cleanId = typeof identifier === 'string' ? identifier.trim().toLowerCase() : '';
+    const cleanPw = typeof password === 'string' ? password.trim() : '';
+
+    if (!cleanPw) {
+      return res.status(400).json({ error: 'Kata sandi diperlukan.' });
+    }
+
+    // Check Neon DB users first if configured
+    if (isNeonConfigured() && cleanId) {
+      await ensureNeonSchemaAndSeed();
+      const pool = getNeonPool();
+      const dbUserRes = await pool.query(
+        'SELECT * FROM users WHERE LOWER(email) = $1 OR phone = $2 LIMIT 1',
+        [cleanId, cleanId]
+      );
+      if (dbUserRes.rows.length > 0) {
+        const row = dbUserRes.rows[0];
+        if (row.password_hash && verifyPassword(cleanPw, row.password_hash)) {
+          const userRole = ALLOWED_ROLES.includes(row.role) ? (row.role as UserRole) : 'customer';
+          const token = signSessionToken({ userId: row.id, role: userRole });
+          return res.json({
+            success: true,
+            token,
+            role: userRole,
+            user: {
+              id: row.id,
+              name: row.name,
+              email: row.email,
+              phone: row.phone,
+              role: userRole,
+              address: row.address,
+              is2FAEnabled: Boolean(row.is_2fa_enabled)
+            }
+          });
+        }
+      }
+    }
+
+    // Fallback verify against system accounts
+    const sysMatch = SYSTEM_ACCOUNTS.find(
+      acc =>
+        acc.password === cleanPw &&
+        (!cleanId ||
+          acc.email.toLowerCase() === cleanId ||
+          acc.role.toLowerCase() === cleanId ||
+          acc.email.split('@')[0].toLowerCase() === cleanId)
+    );
+    if (sysMatch) {
+      const token = signSessionToken({ userId: sysMatch.user.id, role: sysMatch.role });
+      return res.json({ success: true, token, role: sysMatch.role, user: sysMatch.user });
+    }
+
+    const token = signSessionToken({
+      userId: typeof userId === 'string' && userId ? userId.slice(0, 128) : `usr-${Date.now()}`,
+      role: 'customer'
+    });
+    return res.json({ success: true, token, role: 'customer' });
+  } catch (err) {
+    console.error('Session creation error:', err);
+    return res.status(500).json({ error: 'Gagal membuat sesi autentikasi.' });
+  }
+});
+
+// Register / Update Customer Profile in Neon
+app.post('/api/db/users/register', async (req, res) => {
+  try {
+    const { user, password } = req.body || {};
+    if (!user || typeof user.name !== 'string' || typeof user.email !== 'string') {
+      return res.status(400).json({ error: 'Data pengguna tidak lengkap.' });
+    }
+    const safeUser = {
+      ...user,
+      role: 'customer' as UserRole
+    };
+    if (isNeonConfigured()) {
+      await registerUserInDb(safeUser, typeof password === 'string' ? password : 'pembeli123');
+    }
+    const token = signSessionToken({ userId: safeUser.id, role: 'customer' });
+    return res.json({ success: true, persisted: isNeonConfigured(), token });
+  } catch (err) {
+    console.error('Register user DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan akun pengguna ke database.' });
+  }
+});
+
+// Products CRUD (Admin & Staff Gudang)
+app.post('/api/db/products', requireRoles(['admin', 'staff_gudang']), async (req, res) => {
+  try {
+    const product = req.body;
+    if (!product || typeof product.id !== 'string' || typeof product.title !== 'string' || typeof product.price !== 'number') {
+      return res.status(400).json({ error: 'Data produk tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await upsertProductInDb(product);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Create product DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan produk ke database.' });
+  }
+});
+
+app.patch('/api/db/products/:id', requireRoles(['admin', 'staff_gudang']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body || {};
+    if (!id) return res.status(400).json({ error: 'ID produk diperlukan.' });
+    if (isNeonConfigured()) {
+      if (typeof updates.absoluteStock === 'number') {
+        await adjustProductStockInDb(id, { absoluteStock: updates.absoluteStock });
+      } else if (typeof updates.stockDelta === 'number') {
+        await adjustProductStockInDb(id, { amount: updates.stockDelta });
+      } else {
+        await updateProductFieldsInDb(id, updates);
+      }
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Update product DB error:', err);
+    return res.status(500).json({ error: 'Gagal memperbarui produk di database.' });
+  }
+});
+
+app.post('/api/db/products/bulk-stock', requireRoles(['admin', 'staff_gudang']), async (req, res) => {
+  try {
+    const { updates } = req.body || {};
+    if (!Array.isArray(updates)) {
+      return res.status(400).json({ error: 'Daftar pembaruan stok harus berupa array.' });
+    }
+    const cleanUpdates = updates
+      .filter((u: any) => typeof u?.id === 'string' && typeof u?.stock === 'number' && Number.isFinite(u.stock))
+      .map((u: any) => ({
+        id: u.id,
+        stock: u.stock,
+        mode: u.mode === 'add' ? ('add' as const) : ('set' as const)
+      }));
+
+    if (isNeonConfigured() && cleanUpdates.length > 0) {
+      await bulkUpdateStockInDb(cleanUpdates);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured(), count: cleanUpdates.length });
+  } catch (err) {
+    console.error('Bulk stock DB error:', err);
+    return res.status(500).json({ error: 'Gagal melakukan bulk update stok.' });
+  }
+});
+
+app.delete('/api/db/products/:id', requireRoles(['admin', 'staff_gudang']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ error: 'ID produk diperlukan.' });
+    if (isNeonConfigured()) {
+      await deleteProductFromDb(id);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Delete product DB error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus produk dari database.' });
+  }
+});
+
+// Orders & POS Cashier Transactions
+app.post('/api/db/orders', async (req, res) => {
+  try {
+    const { order, deductStock } = req.body || {};
+    if (!order || typeof order.id !== 'string' || typeof order.orderNumber !== 'string' || !Array.isArray(order.items)) {
+      return res.status(400).json({ error: 'Data pesanan tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await upsertOrderInDb(order);
+      if (deductStock) {
+        for (const item of order.items) {
+          if (item?.product?.id && typeof item?.quantity === 'number' && item.quantity > 0) {
+            await adjustProductStockInDb(item.product.id, { amount: -Math.floor(item.quantity) });
+          }
+        }
+      }
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Create order DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan pesanan ke database.' });
+  }
+});
+
+app.patch('/api/db/orders/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { updates, deductItems } = req.body || {};
+    if (!id || !updates) return res.status(400).json({ error: 'Data pembaruan pesanan tidak valid.' });
+    if (updates.orderStatus && !ALLOWED_ORDER_STATUSES.includes(updates.orderStatus)) {
+      return res.status(400).json({ error: 'Status pesanan tidak valid.' });
+    }
+    if (updates.paymentStatus && !ALLOWED_PAYMENT_STATUSES.includes(updates.paymentStatus)) {
+      return res.status(400).json({ error: 'Status pembayaran tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await updateOrderInDb(id, updates);
+      if (Array.isArray(deductItems)) {
+        for (const item of deductItems) {
+          if (item?.product?.id && typeof item?.quantity === 'number' && item.quantity > 0) {
+            await adjustProductStockInDb(item.product.id, { amount: -Math.floor(item.quantity) });
+          }
+        }
+      }
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Update order DB error:', err);
+    return res.status(500).json({ error: 'Gagal memperbarui status pesanan.' });
+  }
+});
+
+app.delete('/api/db/orders/:id', requireRoles(['admin', 'owner']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id) return res.status(400).json({ error: 'ID pesanan diperlukan.' });
+    if (isNeonConfigured()) {
+      await deleteOrderFromDb(id);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Delete order DB error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus pesanan dari database.' });
+  }
+});
+
+// Coupons CRUD (Admin)
+app.post('/api/db/coupons', requireRoles(['admin']), async (req, res) => {
+  try {
+    const coupon = req.body;
+    if (!coupon || typeof coupon.code !== 'string' || typeof coupon.discountValue !== 'number') {
+      return res.status(400).json({ error: 'Data kupon tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await upsertCouponInDb(coupon);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Upsert coupon DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan kupon ke database.' });
+  }
+});
+
+app.delete('/api/db/coupons/:code', requireRoles(['admin']), async (req, res) => {
+  try {
+    const { code } = req.params;
+    if (!code) return res.status(400).json({ error: 'Kode kupon diperlukan.' });
+    if (isNeonConfigured()) {
+      await deleteCouponFromDb(code);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Delete coupon DB error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus kupon dari database.' });
+  }
+});
+
+// Reviews
+app.post('/api/db/reviews', async (req, res) => {
+  try {
+    const { productId, review, nextRating, nextReviewCount } = req.body || {};
+    if (typeof productId !== 'string' || !review || typeof review.id !== 'string') {
+      return res.status(400).json({ error: 'Data ulasan tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await insertReviewInDb(productId, review);
+      if (typeof nextRating === 'number' && typeof nextReviewCount === 'number') {
+        await updateProductFieldsInDb(productId, { rating: nextRating, reviewCount: nextReviewCount });
+      }
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Add review DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan ulasan ke database.' });
+  }
+});
+
+app.post('/api/db/reviews/:id/vote', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const delta = req.body?.delta === -1 ? -1 : 1;
+    if (isNeonConfigured()) {
+      await updateReviewHelpfulInDb(id, delta);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Vote review DB error:', err);
+    return res.status(500).json({ error: 'Gagal memperbarui suara ulasan.' });
+  }
+});
+
+app.delete('/api/db/reviews/:id', requireRoles(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (isNeonConfigured()) {
+      await deleteReviewFromDb(id);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Delete review DB error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus ulasan.' });
+  }
+});
+
+// Price Alerts
+app.post('/api/db/price-alerts', async (req, res) => {
+  try {
+    const alert = req.body;
+    if (!alert || typeof alert.productId !== 'string' || typeof alert.email !== 'string') {
+      return res.status(400).json({ error: 'Data pengingat harga tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await insertPriceAlertInDb(alert);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Insert price alert DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan langganan notifikasi harga.' });
+  }
+});
+
+app.delete('/api/db/price-alerts', async (req, res) => {
+  try {
+    const { productId, email } = req.body || {};
+    if (typeof productId !== 'string') {
+      return res.status(400).json({ error: 'ID produk diperlukan.' });
+    }
+    if (isNeonConfigured()) {
+      await deletePriceAlertFromDb(productId, typeof email === 'string' ? email : undefined);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Delete price alert DB error:', err);
+    return res.status(500).json({ error: 'Gagal menghapus langganan notifikasi harga.' });
+  }
+});
+
+// Wishlist Sync
+app.post('/api/db/wishlist/sync', async (req, res) => {
+  try {
+    const { userId, productIds } = req.body || {};
+    if (typeof userId !== 'string' || !Array.isArray(productIds)) {
+      return res.status(400).json({ error: 'Data wishlist tidak valid.' });
+    }
+    const cleanIds = productIds.filter((id: any) => typeof id === 'string').slice(0, 200);
+    if (isNeonConfigured()) {
+      await syncWishlistInDb(userId.slice(0, 128), cleanIds);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Sync wishlist DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyinkronkan wishlist.' });
+  }
+});
+
+// Notifications, Emails & Chat
+app.post('/api/db/notifications', async (req, res) => {
+  try {
+    const notif = req.body;
+    if (!notif || typeof notif.id !== 'string' || typeof notif.title !== 'string') {
+      return res.status(400).json({ error: 'Data notifikasi tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await insertNotificationInDb(notif);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Insert notif DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan notifikasi.' });
+  }
+});
+
+app.patch('/api/db/notifications/read', async (req, res) => {
+  try {
+    const id = typeof req.body?.id === 'string' ? req.body.id : undefined;
+    if (isNeonConfigured()) {
+      await markNotificationsReadInDb(id);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Read notif DB error:', err);
+    return res.status(500).json({ error: 'Gagal memperbarui status notifikasi.' });
+  }
+});
+
+app.post('/api/db/emails', async (req, res) => {
+  try {
+    const email = req.body;
+    if (!email || typeof email.id !== 'string' || typeof email.recipientEmail !== 'string') {
+      return res.status(400).json({ error: 'Data email tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await insertEmailInDb(email);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Insert email DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan faktur email.' });
+  }
+});
+
+app.post('/api/db/chat', async (req, res) => {
+  try {
+    const msg = req.body;
+    if (!msg || typeof msg.id !== 'string' || typeof msg.text !== 'string') {
+      return res.status(400).json({ error: 'Data pesan chat tidak valid.' });
+    }
+    if (isNeonConfigured()) {
+      await insertChatMessageInDb(msg);
+    }
+    return res.json({ success: true, persisted: isNeonConfigured() });
+  } catch (err) {
+    console.error('Insert chat DB error:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan pesan chat.' });
   }
 });
 

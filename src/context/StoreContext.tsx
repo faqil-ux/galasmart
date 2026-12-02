@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Product,
   CartItem,
@@ -289,9 +289,46 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [pendingCheckoutAfterLogin, setPendingCheckoutAfterLogin] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
+  // In-memory session token (never stored in localStorage) and DB sync helpers
+  const sessionTokenRef = useRef<string | null>(null);
+  const neonEnabledRef = useRef<boolean>(false);
+
+  const dbRequest = useCallback(async (url: string, method: string = 'GET', body?: unknown) => {
+    try {
+      const headers: Record<string, string> = {};
+      if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+      }
+      if (sessionTokenRef.current) {
+        headers['Authorization'] = `Bearer ${sessionTokenRef.current}`;
+      }
+      const res = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const syncPortalSession = useCallback(async (role: UserRole, userId?: string) => {
+    const res = await dbRequest('/api/db/session', 'POST', {
+      mode: 'portal_switch',
+      role,
+      userId
+    });
+    if (res?.token) {
+      sessionTokenRef.current = res.token;
+    }
+  }, [dbRequest]);
+
   const switchUserRole = (role: UserRole) => {
     setUserRole(role);
     localStorage.setItem('galas_current_role', role);
+    void syncPortalSession(role);
     if (role === 'admin') {
       setCurrentUser(INITIAL_ADMIN);
       setIsLoggedIn(true);
@@ -376,6 +413,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       localStorage.setItem('galas_registered_user', JSON.stringify(matchSystem.user));
       setIsAuthModalOpen(false);
       setAuthModalNotice(null);
+      void dbRequest('/api/db/session', 'POST', {
+        identifier: cleanId || matchSystem.email,
+        password: cleanPw,
+        userId: matchSystem.user.id
+      }).then(res => {
+        if (res?.token) sessionTokenRef.current = res.token;
+      });
 
       // Auto-route to respective role page:
       if (matchSystem.role === 'kasir') {
@@ -525,6 +569,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsAuthModalOpen(false);
     setAuthModalNotice(null);
     setCurrentView('store');
+    void dbRequest('/api/db/users/register', 'POST', {
+      user: newUser,
+      password: userData.password || 'pembeli123'
+    }).then(res => {
+      if (res?.token) sessionTokenRef.current = res.token;
+    });
     triggerPushNotification('Pendaftaran Berhasil', `Akun atas nama ${userData.name} siap digunakan berbelanja!`, 'system');
 
     if (pendingCheckoutAfterLogin) {
@@ -693,16 +743,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const addCoupon = (coupon: Coupon) => {
     setCoupons(prev => [coupon, ...prev.filter(c => c.code !== coupon.code)]);
+    void dbRequest('/api/db/coupons', 'POST', coupon);
     triggerPushNotification('Kupon Ditambahkan', `Voucher diskon ${coupon.code} kini aktif untuk pelanggan.`, 'promo');
   };
 
   const deleteCoupon = (code: string) => {
     setCoupons(prev => prev.filter(c => c.code !== code));
+    void dbRequest(`/api/db/coupons/${encodeURIComponent(code)}`, 'DELETE');
     triggerPushNotification('Kupon Dihapus', `Voucher diskon ${code} telah dinonaktifkan.`, 'promo');
   };
 
   const updateCoupon = (code: string, updates: Partial<Coupon>) => {
-    setCoupons(prev => prev.map(c => (c.code === code ? { ...c, ...updates } : c)));
+    setCoupons(prev =>
+      prev.map(c => {
+        if (c.code === code) {
+          const next = { ...c, ...updates };
+          void dbRequest('/api/db/coupons', 'POST', next);
+          return next;
+        }
+        return c;
+      })
+    );
     triggerPushNotification('Kupon Diperbarui', `Voucher diskon ${code} berhasil diperbarui.`, 'promo');
   };
 
@@ -764,6 +825,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
     setNotifications(prev => [newNotif, ...prev]);
     setActivePushToast(newNotif);
+    if (neonEnabledRef.current) {
+      void dbRequest('/api/db/notifications', 'POST', newNotif);
+    }
 
     // Auto dismiss toast after 5s
     setTimeout(() => {
@@ -775,10 +839,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const markNotificationAsRead = (id: string) => {
     setNotifications(prev => prev.map(n => (n.id === id ? { ...n, isRead: true } : n)));
+    if (neonEnabledRef.current) {
+      void dbRequest('/api/db/notifications/read', 'PATCH', { id });
+    }
   };
 
   const markAllNotificationsAsRead = () => {
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    if (neonEnabledRef.current) {
+      void dbRequest('/api/db/notifications/read', 'PATCH', {});
+    }
   };
 
   const unreadNotificationCount = notifications.filter(n => !n.isRead).length;
@@ -876,6 +946,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCurrentPaymentOrder(newOrder);
     setIsCheckoutOpen(false);
     setIsPaymentModalOpen(true);
+    void dbRequest('/api/db/orders', 'POST', { order: newOrder, deductStock: false });
 
     return newOrder;
   };
@@ -894,7 +965,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             restockProduct(cartItem.product.id, -cartItem.quantity);
           });
 
-          return {
+          const updatedOrder: Order = {
             ...ord,
             paymentStatus: 'paid',
             orderStatus: 'diproses',
@@ -907,6 +978,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               }
             ]
           };
+          void dbRequest(`/api/db/orders/${encodeURIComponent(orderId)}`, 'PATCH', {
+            updates: {
+              paymentStatus: updatedOrder.paymentStatus,
+              orderStatus: updatedOrder.orderStatus,
+              timeline: updatedOrder.timeline
+            },
+            deductItems: ord.items
+          });
+          return updatedOrder;
         }
         return ord;
       })
@@ -979,6 +1059,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         `
       };
       setEmails(prev => [newEmail, ...prev]);
+      void dbRequest('/api/db/emails', 'POST', newEmail);
 
       // 2. Trigger Push Notification
       triggerPushNotification(
@@ -1022,17 +1103,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setOrders(prev =>
       prev.map(ord => {
         if (ord.id === orderId) {
+          const nextTimeline = [
+            ...ord.timeline,
+            {
+              status: newStatus,
+              timestamp: fullDate,
+              description: statusDesc
+            }
+          ];
+          void dbRequest(`/api/db/orders/${encodeURIComponent(orderId)}`, 'PATCH', {
+            updates: {
+              orderStatus: newStatus,
+              timeline: nextTimeline
+            }
+          });
           return {
             ...ord,
             orderStatus: newStatus,
-            timeline: [
-              ...ord.timeline,
-              {
-                status: newStatus,
-                timestamp: fullDate,
-                description: statusDesc
-              }
-            ]
+            timeline: nextTimeline
           };
         }
         return ord;
@@ -1058,6 +1146,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const deleteOrder = (orderId: string) => {
     setOrders(prev => prev.filter(ord => ord.id !== orderId));
+    void dbRequest(`/api/db/orders/${encodeURIComponent(orderId)}`, 'DELETE');
     triggerPushNotification('Pesanan Dihapus', 'Pesanan berhasil dihapus dari sistem antrean toko.', 'system');
   };
 
@@ -1065,6 +1154,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setOrders(prev =>
       prev.map(ord => (ord.id === orderId ? { ...ord, paymentStatus: status } : ord))
     );
+    void dbRequest(`/api/db/orders/${encodeURIComponent(orderId)}`, 'PATCH', {
+      updates: { paymentStatus: status }
+    });
     triggerPushNotification(
       'Status Pembayaran Diubah',
       `Pesanan #${orderId} kini berstatus pembayaran: ${status.toUpperCase()}`,
@@ -1075,6 +1167,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const createManualOrder = (order: Order) => {
     setOrders(prev => [order, ...prev]);
+    void dbRequest('/api/db/orders', 'POST', { order, deductStock: false });
     triggerPushNotification(
       'Pesanan Kasir Dibuat',
       `Pesanan manual #${order.orderNumber} berhasil dicatat di sistem.`,
@@ -1141,6 +1234,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
 
     setOrders(prev => [posOrder, ...prev]);
+    void dbRequest('/api/db/orders', 'POST', { order: posOrder, deductStock: true });
     triggerPushNotification(
       'Transaksi Kasir Berhasil!',
       `Struk #${orderNumber} total Rp ${transaction.total.toLocaleString('id-ID')} lunas.`,
@@ -1236,6 +1330,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       soldCount: 0
     };
     setProducts(prev => [product, ...prev]);
+    void dbRequest('/api/db/products', 'POST', product);
     triggerPushNotification('Produk Baru Ditambahkan', `Produk ${product.title} telah aktif di etalase toko.`, 'stock');
   };
 
@@ -1247,10 +1342,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return prev.map(p => (p.id === id ? { ...p, ...updates } : p));
     });
+    void dbRequest(`/api/db/products/${encodeURIComponent(id)}`, 'PATCH', updates);
   };
 
   const deleteProduct = (id: string) => {
     setProducts(prev => prev.filter(p => p.id !== id));
+    void dbRequest(`/api/db/products/${encodeURIComponent(id)}`, 'DELETE');
     triggerPushNotification('Produk Dihapus', 'Produk berhasil dihapus dari inventaris toko.', 'stock');
   };
 
@@ -1278,6 +1375,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return p;
       })
     );
+    void dbRequest(`/api/db/products/${encodeURIComponent(id)}`, 'PATCH', { stockDelta: amount });
   };
 
   const setProductStock = (id: string, newStock: number) => {
@@ -1305,6 +1403,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return p;
       })
     );
+    void dbRequest(`/api/db/products/${encodeURIComponent(id)}`, 'PATCH', { absoluteStock: validStock });
   };
 
   const bulkUpdateStock = (updates: { id: string; stock: number; mode?: 'set' | 'add' }[]): { updatedCount: number; failedCount: number } => {
@@ -1333,6 +1432,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return next;
     });
+
+    void dbRequest('/api/db/products/bulk-stock', 'POST', { updates });
 
     triggerPushNotification(
       '📦 Bulk Update Stok Selesai',
@@ -1380,39 +1481,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       [productId]: [newRev, ...(prev[productId] || [])]
     }));
 
+    const nextAllRevs = [newRev, ...(reviews[productId] || [])];
+    const nextAvg = Number((nextAllRevs.reduce((acc, r) => acc + r.rating, 0) / nextAllRevs.length).toFixed(1));
+    const nextCount = nextAllRevs.length;
+
     // Recalculate product rating
     setProducts(prev =>
       prev.map(p => {
         if (p.id === productId) {
-          const allRevs = [newRev, ...(reviews[productId] || [])];
-          const avg = allRevs.reduce((acc, r) => acc + r.rating, 0) / allRevs.length;
           return {
             ...p,
-            rating: Number(avg.toFixed(1)),
-            reviewCount: allRevs.length
+            rating: nextAvg,
+            reviewCount: nextCount
           };
         }
         return p;
       })
     );
 
+    void dbRequest('/api/db/reviews', 'POST', {
+      productId,
+      review: newRev,
+      nextRating: nextAvg,
+      nextReviewCount: nextCount
+    });
+
     triggerPushNotification('Ulasan Terkirim', 'Terima kasih atas ulasan transparan Anda untuk produk ini!', 'system');
   };
 
   const voteHelpfulReview = (productId: string, reviewId: string) => {
+    let delta = 1;
     setReviews(prev => {
       const prodReviews = prev[productId] || [];
       const updated = prodReviews.map(r => {
         if (r.id === reviewId) {
           if (r.hasUserVoted) {
+            delta = -1;
             return { ...r, helpfulCount: r.helpfulCount - 1, hasUserVoted: false };
           }
+          delta = 1;
           return { ...r, helpfulCount: r.helpfulCount + 1, hasUserVoted: true };
         }
         return r;
       });
       return { ...prev, [productId]: updated };
     });
+    void dbRequest(`/api/db/reviews/${encodeURIComponent(reviewId)}/vote`, 'POST', { delta });
   };
 
   const deleteReview = (productId: string, reviewId: string) => {
@@ -1437,6 +1551,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       })
     );
 
+    void dbRequest(`/api/db/reviews/${encodeURIComponent(reviewId)}`, 'DELETE');
     triggerPushNotification('Ulasan Dihapus', 'Ulasan pembeli berhasil dihapus.', 'system');
   };
 
@@ -1477,6 +1592,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     setChatMessages(prev => [...prev, userMsg]);
+    if (neonEnabledRef.current) {
+      void dbRequest('/api/db/chat', 'POST', userMsg);
+    }
 
     // Simulated Smart Support Agent Response
     setIsAgentTyping(true);
@@ -1510,6 +1628,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
 
       setChatMessages(prev => [...prev, agentMsg]);
+      if (neonEnabledRef.current) {
+        void dbRequest('/api/db/chat', 'POST', agentMsg);
+      }
       setIsAgentTyping(false);
     }, 1200);
   };
@@ -1811,6 +1932,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // Instant disk save to guarantee persistence across immediate tab closing
       saveWishlistToStorage(nextWishlist, currentUser?.id);
       broadcastWishlistChange(nextWishlist);
+      if (neonEnabledRef.current) {
+        void dbRequest('/api/db/wishlist/sync', 'POST', {
+          userId: currentUser?.id || 'guest',
+          productIds: nextWishlist
+        });
+      }
 
       if (exists) {
         triggerPushNotification(
@@ -1836,6 +1963,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const nextWishlist = prev.filter(id => id !== productId);
       saveWishlistToStorage(nextWishlist, currentUser?.id);
       broadcastWishlistChange(nextWishlist);
+      if (neonEnabledRef.current) {
+        void dbRequest('/api/db/wishlist/sync', 'POST', {
+          userId: currentUser?.id || 'guest',
+          productIds: nextWishlist
+        });
+      }
       return nextWishlist;
     });
     if (prod) {
@@ -1851,6 +1984,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setWishlist([]);
     saveWishlistToStorage([], currentUser?.id);
     broadcastWishlistChange([]);
+    if (neonEnabledRef.current) {
+      void dbRequest('/api/db/wishlist/sync', 'POST', {
+        userId: currentUser?.id || 'guest',
+        productIds: []
+      });
+    }
     triggerPushNotification(
       'Wishlist Dikosongkan',
       'Semua produk telah dihapus dari penyimpanan sesi Wishlist Anda.',
@@ -1933,6 +2072,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isOpened: false
       };
       setEmails(prev => [newEmail, ...prev]);
+      if (neonEnabledRef.current) {
+        void dbRequest('/api/db/emails', 'POST', newEmail);
+      }
     });
   };
 
@@ -1962,6 +2104,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     setPriceAlertSubscriptions(prev => [...prev, newSub]);
+    void dbRequest('/api/db/price-alerts', 'POST', newSub);
 
     triggerPushNotification(
       '🔔 Notifikasi Harga Diaktifkan',
@@ -1980,6 +2123,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return false;
       })
     );
+    void dbRequest('/api/db/price-alerts', 'DELETE', { productId, email });
     triggerPushNotification(
       '🔕 Notifikasi Dimatikan',
       'Langganan notifikasi penurunan harga untuk produk ini telah dibatalkan.',
@@ -2015,11 +2159,60 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         price: newPrice
       };
 
+      void dbRequest(`/api/db/products/${encodeURIComponent(productId)}`, 'PATCH', {
+        price: updated.price,
+        originalPrice: updated.originalPrice
+      });
+
       setActiveProductDetail(curr => (curr?.id === productId ? updated : curr));
 
       return prev.map(p => (p.id === productId ? updated : p));
     });
   };
+
+  // Bootstrap Neon PostgreSQL state & obtain initial session token on mount
+  useEffect(() => {
+    let active = true;
+    const initNeonAndSession = async () => {
+      await syncPortalSession(userRole, currentUser?.id);
+      const data = await dbRequest(`/api/db/bootstrap?userId=${encodeURIComponent(currentUser?.id || 'guest')}`);
+      if (!active || !data?.configured) return;
+
+      neonEnabledRef.current = true;
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        setProducts(data.products);
+      }
+      if (Array.isArray(data.coupons)) {
+        setCoupons(data.coupons);
+      }
+      if (Array.isArray(data.orders)) {
+        setOrders(data.orders);
+      }
+      if (data.reviews && typeof data.reviews === 'object') {
+        setReviews(data.reviews);
+      }
+      if (Array.isArray(data.priceAlerts)) {
+        setPriceAlertSubscriptions(data.priceAlerts);
+      }
+      if (Array.isArray(data.notifications)) {
+        setNotifications(data.notifications);
+      }
+      if (Array.isArray(data.emails)) {
+        setEmails(data.emails);
+      }
+      if (Array.isArray(data.chatMessages)) {
+        setChatMessages(data.chatMessages);
+      }
+      if (Array.isArray(data.wishlistProductIds) && data.wishlistProductIds.length > 0) {
+        setWishlist(prev => Array.from(new Set([...prev, ...data.wishlistProductIds])));
+      }
+    };
+
+    void initNeonAndSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <StoreContext.Provider
