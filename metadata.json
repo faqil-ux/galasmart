@@ -1,0 +1,8 @@
+{
+  "name": "Toko Serbaguna SerbaAda",
+  "description": "Platform toko serbaguna modern terlengkap dengan keranjang belanja, checkout multi-gateway, dashboard inventaris real-time, analitik penjualan, dan live customer chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
