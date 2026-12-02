@@ -946,8 +946,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* SVG Visual Bars */}
-            <div className="pt-4">
-              <div className="h-44 flex items-end justify-between gap-2 sm:gap-4 px-2">
+            <div className="pt-4 overflow-x-auto no-scrollbar">
+              <div className="h-44 min-w-[420px] flex items-end justify-between gap-2 sm:gap-4 px-2">
                 {[
                   { day: 'Kamis', val: 420000, height: '45%' },
                   { day: 'Jumat', val: 680000, height: '65%' },
@@ -1038,7 +1038,7 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 3: ORDER MANAGEMENT & LIVE STATUS DISPATCH */}
       {activeAdminTab === 'orders' && (
         <div className="space-y-4">
-          <div className="p-4 bg-white dark:bg-[#0a1628] rounded-2xl border border-sky-100 dark:border-sky-900/60 shadow-sm flex items-center justify-between">
+          <div className="p-4 bg-white dark:bg-[#0a1628] rounded-2xl border border-sky-100 dark:border-sky-900/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                 Manajemen Antrean Pesanan & Pengiriman
@@ -1047,7 +1047,7 @@ export const AdminDashboard: React.FC = () => {
                 Setiap pembaruan status pengiriman akan langsung memicu notifikasi push ke pelanggan secara real-time.
               </p>
             </div>
-            <span className="text-xs font-mono font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-2.5 py-1 rounded-full border border-sky-200 dark:border-sky-800">
+            <span className="self-start sm:self-auto text-xs font-mono font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/50 px-2.5 py-1 rounded-full border border-sky-200 dark:border-sky-800 shrink-0">
               Total {orders.length} Pesanan
             </span>
           </div>
@@ -1081,7 +1081,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   {/* Status Updater Action Buttons */}
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-slate-500 mr-1 font-semibold">Ubah Status:</span>
                     
                     <button
@@ -1129,7 +1129,7 @@ export const AdminDashboard: React.FC = () => {
                 Halaman <strong className="text-slate-800 dark:text-white">{adminOrderPage}</strong> dari {adminOrderTotalPages} ({orders.length} total pesanan)
               </span>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
                   onClick={() => setAdminOrderPage(1)}
                   disabled={adminOrderPage === 1}
@@ -1148,7 +1148,7 @@ export const AdminDashboard: React.FC = () => {
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {Array.from({ length: adminOrderTotalPages }, (_, i) => i + 1).map(page => (
                     <button
                       key={page}
@@ -1222,7 +1222,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Kategori</label>
                   <select
@@ -1253,7 +1253,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Kode SKU</label>
                   <input
@@ -1278,7 +1278,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Harga Jual (Rp)</label>
                   <input
@@ -1440,7 +1440,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Kategori</label>
                   <select
@@ -1470,7 +1470,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Harga Jual (Rp)</label>
                   <input
@@ -1494,7 +1494,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">Stok Saat Ini</label>
                   <input
@@ -1589,7 +1589,7 @@ export const AdminDashboard: React.FC = () => {
       {isAdminPdfModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
           <div 
-            className="bg-white dark:bg-[#091528] rounded-3xl max-w-md w-full p-6 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
+            className="bg-white dark:bg-[#091528] rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
@@ -1619,7 +1619,7 @@ export const AdminDashboard: React.FC = () => {
                 <label className="block text-slate-600 dark:text-slate-300 mb-1.5 font-semibold">
                   Tipe Laporan:
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1684,7 +1684,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAdminPdfModalOpen(false)}

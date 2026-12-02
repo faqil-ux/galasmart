@@ -69,24 +69,24 @@ export const CartDrawer: React.FC = () => {
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-sm transition-opacity">
       <div className="absolute inset-0" onClick={() => setIsCartOpen(false)} />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
         <div className="w-screen max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col">
           
           {/* Header */}
-          <div className="p-5 border-b border-sky-100 dark:border-sky-950/80 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-sky-500" />
-              <h2 className="font-bold text-slate-900 dark:text-white text-base">
+          <div className="p-4 sm:p-5 border-b border-sky-100 dark:border-sky-950/80 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShoppingBag className="w-5 h-5 text-sky-500 shrink-0" />
+              <h2 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base truncate">
                 Keranjang Belanja Toko Galas
               </h2>
-              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
                 {cart.length} item
               </span>
             </div>
 
             <button
               onClick={() => setIsCartOpen(false)}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
               aria-label="Tutup Keranjang"
             >
               <X className="w-5 h-5" />

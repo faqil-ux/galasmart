@@ -149,7 +149,7 @@ export const CheckoutModal: React.FC = () => {
           </button>
         </div>
 
-        <form onSubmit={handleSubmitCheckout} className="p-6 space-y-6">
+        <form onSubmit={handleSubmitCheckout} className="p-4 sm:p-6 space-y-6">
           
           {/* Section 1: Customer Data & Address */}
           <div>
@@ -215,7 +215,7 @@ export const CheckoutModal: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-2">
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1">Provinsi</label>
                   <input
@@ -262,26 +262,26 @@ export const CheckoutModal: React.FC = () => {
               {shippingOptions.map((opt) => (
                 <label
                   key={opt.id}
-                  className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                  className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-all ${
                     selectedCourier === opt.id
                       ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/40 shadow-sm'
                       : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <input
                       type="radio"
                       name="shipping"
                       checked={selectedCourier === opt.id}
                       onChange={() => setSelectedCourier(opt.id)}
-                      className="accent-sky-500"
+                      className="accent-sky-500 shrink-0"
                     />
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-semibold text-slate-900 dark:text-white">{opt.name}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">{opt.est}</p>
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                  <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200 shrink-0">
                     Rp {opt.cost.toLocaleString('id-ID')}
                   </span>
                 </label>

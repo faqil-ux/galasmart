@@ -116,7 +116,7 @@ export const LiveChatWidget: React.FC = () => {
           </div>
 
           {/* Messages Flow Area */}
-          <div className="h-72 overflow-y-auto p-4 space-y-3 bg-slate-50/50 dark:bg-[#070e1c] text-xs">
+          <div className="h-[min(18rem,45vh)] sm:h-72 overflow-y-auto p-4 space-y-3 bg-slate-50/50 dark:bg-[#070e1c] text-xs">
             {chatMessages.map((msg) => {
               const isMe = msg.sender === 'customer';
               return (

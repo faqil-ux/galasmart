@@ -176,7 +176,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
       
       {/* Top Utility Bar (Gradasi Biru Toko Galas) */}
       <div className="bg-gradient-to-r from-[#071329] via-[#0c234a] to-[#0284c7] text-white text-[11px] py-1.5 px-4 sm:px-6 lg:px-8 border-b border-sky-400/20">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           
           <div className="hidden sm:flex items-center gap-3 text-sky-200">
             <span className="flex items-center gap-1 font-semibold text-white">
@@ -193,7 +193,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
           </div>
 
           {/* Right Top Links: Email Faktur, Theme Toggle, & Login / User Info */}
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
             
             {/* Email Invoices Trigger */}
             <button
@@ -215,7 +215,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
 
             {/* Customer Login / User Profile Indicator (Single Login Portal) */}
             {isLoggedIn ? (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <div className={`px-2 py-0.5 rounded-md border text-[10px] font-bold font-mono ${roleBadgeMap[userRole].bg} ${roleBadgeMap[userRole].text}`}>
                   {roleBadgeMap[userRole].label}
                 </div>
@@ -227,8 +227,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
                   className="flex items-center gap-1 font-bold text-white hover:text-sky-200 cursor-pointer"
                   title="Lihat Profil Akun"
                 >
-                  <UserIcon className="w-3 h-3 text-cyan-300" />
-                  <span className="max-w-[130px] truncate">{currentUser.name}</span>
+                  <UserIcon className="w-3 h-3 text-cyan-300 shrink-0" />
+                  <span className="max-w-[100px] sm:max-w-[130px] truncate">{currentUser.name}</span>
                 </button>
                 <button
                   onClick={logoutUser}
@@ -262,27 +262,27 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
       </div>
 
       {/* Main Header Bar (Logo Toko Galas + Search Bar Biru + Troli + Notif) */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2.5 sm:gap-4">
         
         {/* Logo Ciri Khas Toko Galas (Blue Gradient) */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
           <button
             onClick={() => setCurrentView('store')}
-            className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5 focus-visible:outline-none group cursor-pointer"
+            className="text-xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 sm:gap-2.5 focus-visible:outline-none group cursor-pointer text-left"
           >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#0284c7] via-[#0369a1] to-[#0b1c38] text-white font-black flex items-center justify-center text-xs tracking-wider shadow-md shadow-sky-500/25 group-hover:scale-105 transition-transform border border-sky-400/30">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-[#0284c7] via-[#0369a1] to-[#0b1c38] text-white font-black flex items-center justify-center text-xs tracking-wider shadow-md shadow-sky-500/25 group-hover:scale-105 transition-transform border border-sky-400/30 shrink-0">
               GLS
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-display font-black text-lg sm:text-xl tracking-tight text-slate-950 dark:text-white">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 sm:gap-1.5">
+                <span className="font-display font-black text-base sm:text-xl tracking-tight text-slate-950 dark:text-white whitespace-nowrap">
                   TOKO <span className="text-[#0284c7] dark:text-sky-400">GALAS</span>
                 </span>
                 <span className="px-1.5 py-0.2 rounded bg-gradient-to-r from-blue-700 to-sky-500 text-white text-[9px] font-black uppercase tracking-wider shadow-xs">
                   RESMI
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400 block -mt-1 font-medium">
+              <span className="text-[9px] sm:text-[10px] text-slate-400 block -mt-0.5 sm:-mt-1 font-medium truncate max-w-[140px] sm:max-w-none">
                 Pusat Sembako, ATK & Listrik Warga
               </span>
             </div>
@@ -290,7 +290,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
         </div>
 
         {/* Central Search Bar (Biru Gradasi) */}
-        <div className="flex-1 max-w-2xl mx-2 sm:mx-6">
+        <div className="order-3 md:order-2 w-full md:w-auto md:flex-1 max-w-2xl mx-0 md:mx-4 lg:mx-6">
           <div className="relative flex items-center">
             <input
               type="text"
@@ -382,17 +382,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
         </div>
 
         {/* Right Actions: Cart & Notifications */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="order-2 md:order-3 flex items-center gap-1 sm:gap-2.5 lg:gap-3 shrink-0">
           
           {/* Notifications Bell */}
           <button
             onClick={onOpenNotifications}
             aria-label="Notifikasi Toko"
-            className="relative p-2.5 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-50 dark:hover:bg-slate-800 rounded-2xl transition-colors cursor-pointer"
+            className="relative p-2 sm:p-2.5 text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-50 dark:hover:bg-slate-800 rounded-2xl transition-colors cursor-pointer"
           >
             <Bell className="w-5 h-5" />
             {unreadNotificationCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 text-[10px] font-bold text-white bg-blue-600 rounded-full font-mono leading-none">
+              <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 px-1.5 py-0.5 text-[10px] font-bold text-white bg-blue-600 rounded-full font-mono leading-none">
                 {unreadNotificationCount}
               </span>
             )}
@@ -403,11 +403,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
             onClick={() => setIsWishlistOpen(true)}
             aria-label="Daftar Keinginan (Wishlist)"
             title="Buka Daftar Keinginan / Wishlist"
-            className="relative p-2.5 text-slate-600 dark:text-slate-300 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-2xl transition-colors cursor-pointer"
+            className="relative p-2 sm:p-2.5 text-slate-600 dark:text-slate-300 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-2xl transition-colors cursor-pointer"
           >
             <Heart className={`w-5 h-5 ${wishlistCount > 0 ? 'text-rose-500 fill-rose-500/20' : ''}`} />
             {wishlistCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 text-[10px] font-bold text-white bg-rose-500 rounded-full font-mono leading-none shadow-xs">
+              <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 px-1.5 py-0.5 text-[10px] font-bold text-white bg-rose-500 rounded-full font-mono leading-none shadow-xs">
                 {wishlistCount}
               </span>
             )}
@@ -419,9 +419,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
               onClick={() => setIsComparisonModalOpen(true)}
               aria-label="Komparasi Produk"
               title="Bandingkan Produk Terpilih (Maks. 3)"
-              className="relative p-2.5 text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 rounded-2xl transition-colors cursor-pointer border border-sky-400/40"
+              className="relative p-2 sm:p-2.5 text-sky-600 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 rounded-2xl transition-colors cursor-pointer border border-sky-400/40"
             >
-              <ArrowLeftRight className="w-5 h-5 text-sky-500" />
+              <ArrowLeftRight className="w-4 h-4 sm:w-5 sm:h-5 text-sky-500" />
               <span className="absolute -top-1 -right-1 px-1.5 py-0.5 text-[10px] font-bold text-white bg-sky-500 rounded-full font-mono leading-none shadow-xs">
                 {comparisonProducts.length}
               </span>
@@ -441,7 +441,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
                   setIsAuthModalOpen(true);
                 }
               }}
-              className="flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white font-bold text-xs rounded-2xl shadow-md shadow-sky-500/25 active:scale-95 transition-all cursor-pointer border border-sky-400/30"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white font-bold text-xs rounded-2xl shadow-md shadow-sky-500/25 active:scale-95 transition-all cursor-pointer border border-sky-400/30"
               title="Buka Dashboard Pengelola / Ganti Peran"
             >
               <LayoutDashboard className="w-4 h-4 text-cyan-200" />
@@ -452,7 +452,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
           ) : (
             <button
               onClick={() => setCurrentView('store')}
-              className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 font-bold text-xs rounded-2xl shadow-xs active:scale-95 transition-all cursor-pointer border border-sky-200 dark:border-sky-800"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 font-bold text-xs rounded-2xl shadow-xs active:scale-95 transition-all cursor-pointer border border-sky-200 dark:border-sky-800"
               title="Kembali ke Etalase Katalog Belanja Toko Galas"
             >
               <Store className="w-4 h-4 text-sky-500" />
@@ -464,9 +464,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
           <button
             onClick={() => setIsCartOpen(true)}
             aria-label="Keranjang Belanja"
-            className="relative flex items-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white font-bold text-xs rounded-2xl transition-all shadow-md shadow-sky-500/25 active:scale-95 cursor-pointer"
+            className="relative flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 sm:py-2.5 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white font-bold text-xs rounded-2xl transition-all shadow-md shadow-sky-500/25 active:scale-95 cursor-pointer"
           >
-            <ShoppingBag className="w-5 h-5" />
+            <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
             <span className="hidden md:inline">Keranjang</span>
             <span className="min-w-5 h-5 px-1 rounded-full bg-white text-blue-900 font-black flex items-center justify-center text-[10px] font-mono shadow-xs">
               {cartItemCount}

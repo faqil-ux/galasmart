@@ -315,12 +315,12 @@ export const KasirView: React.FC = () => {
 
             {/* Pagination Controls for Kasir Terminal */}
             {cashierTotalPages > 1 && (
-              <div className="p-3 bg-white dark:bg-[#0a1628] rounded-2xl border border-sky-100 dark:border-sky-900/60 flex items-center justify-between text-xs">
+              <div className="p-3 bg-white dark:bg-[#0a1628] rounded-2xl border border-sky-100 dark:border-sky-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[11px] text-slate-400 font-mono">
                   Hal <strong className="text-slate-800 dark:text-white">{cashierPage}</strong> dari {cashierTotalPages} ({filteredProducts.length} barang)
                 </span>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     onClick={() => setCashierPage(prev => Math.max(1, prev - 1))}
                     disabled={cashierPage === 1}
@@ -330,7 +330,7 @@ export const KasirView: React.FC = () => {
                     <ChevronLeft className="w-4 h-4" />
                   </button>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     {Array.from({ length: cashierTotalPages }, (_, i) => i + 1).map(page => (
                       <button
                         key={page}
@@ -360,7 +360,7 @@ export const KasirView: React.FC = () => {
           </div>
 
           {/* Kolom Kanan: Keranjang Transaksi Kasir (5 cols) */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#0a1628] rounded-3xl border border-sky-100 dark:border-sky-900/60 shadow-lg p-5 space-y-4 sticky top-20">
+          <div className="lg:col-span-5 bg-white dark:bg-[#0a1628] rounded-3xl border border-sky-100 dark:border-sky-900/60 shadow-lg p-4 sm:p-5 space-y-4 lg:sticky lg:top-20">
             
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950/70">
               <div className="flex items-center gap-2">
@@ -504,7 +504,7 @@ export const KasirView: React.FC = () => {
             {/* Input Nominal Tunai jika Bayar Cash */}
             {paymentMethod === 'cash' && (
               <div className="space-y-2 pt-2 border-t border-sky-100 dark:border-sky-950/70 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-600 dark:text-slate-400">
                     Uang Tunai Diterima:
                   </span>
@@ -651,12 +651,12 @@ export const KasirView: React.FC = () => {
 
               {/* Pagination Controls for Kasir History */}
               {cashierHistoryTotalPages > 1 && (
-                <div className="p-3 border-t border-sky-100 dark:border-sky-950/80 flex items-center justify-between text-xs bg-slate-50/50 dark:bg-slate-900/40">
+                <div className="p-3 border-t border-sky-100 dark:border-sky-950/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs bg-slate-50/50 dark:bg-slate-900/40">
                   <span className="text-[11px] text-slate-500 font-mono">
                     Halaman <strong className="text-slate-800 dark:text-white">{cashierHistoryPage}</strong> dari {cashierHistoryTotalPages} ({todayPosOrders.length} transaksi)
                   </span>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       onClick={() => setCashierHistoryPage(prev => Math.max(1, prev - 1))}
                       disabled={cashierHistoryPage === 1}
@@ -665,7 +665,7 @@ export const KasirView: React.FC = () => {
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       {Array.from({ length: cashierHistoryTotalPages }, (_, i) => i + 1).map(page => (
                         <button
                           key={page}
@@ -698,8 +698,8 @@ export const KasirView: React.FC = () => {
 
       {/* MODAL STRUK KASIR THERMAL STYLE */}
       {showReceiptModal && receiptOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white text-slate-900 rounded-3xl max-w-sm w-full p-6 shadow-2xl relative font-mono text-xs space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white text-slate-900 rounded-3xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl relative font-mono text-xs space-y-4">
             
             <div className="text-center border-b pb-3 border-dashed border-slate-300">
               <h2 className="font-extrabold text-base tracking-wider font-display">

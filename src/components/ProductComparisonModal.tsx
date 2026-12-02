@@ -149,7 +149,7 @@ export const ProductComparisonModal: React.FC = () => {
               
               {/* Top Banner Notice when < 3 products */}
               {comparisonProducts.length < 3 && (
-                <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/60 dark:border-sky-900/40 flex items-center justify-between gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/60 dark:border-sky-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <Info className="w-4 h-4 text-sky-500 shrink-0" />
                     <span className="text-slate-600 dark:text-slate-300">
@@ -158,7 +158,7 @@ export const ProductComparisonModal: React.FC = () => {
                   </div>
                   <button
                     onClick={() => setIsAddPickerOpen(true)}
-                    className="px-3 py-1.5 rounded-xl bg-sky-500 text-white font-bold text-xs hover:bg-sky-400 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
+                    className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-sky-500 text-white font-bold text-xs hover:bg-sky-400 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Tambah Produk</span>
@@ -168,7 +168,11 @@ export const ProductComparisonModal: React.FC = () => {
 
               {/* Side-by-Side Comparison Grid */}
               <div className="overflow-x-auto pb-2">
-                <div className={`grid grid-cols-${comparisonProducts.length + (comparisonProducts.length < 3 ? 1 : 0)} gap-4 min-w-[640px]`}>
+                <div className={`grid ${
+                  ({ 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' } as Record<number, string>)[
+                    comparisonProducts.length + (comparisonProducts.length < 3 ? 1 : 0)
+                  ] || 'grid-cols-3'
+                } gap-4 min-w-[640px]`}>
                   
                   {/* Render Each Product Column */}
                   {comparisonProducts.map((p) => {
@@ -409,15 +413,15 @@ export const ProductComparisonModal: React.FC = () => {
         </div>
 
         {/* Modal Bottom Footer */}
-        <div className="px-5 py-3 border-t border-sky-100 dark:border-sky-950 bg-slate-50/70 dark:bg-[#0a1832] flex items-center justify-between text-xs text-slate-500 shrink-0">
+        <div className="px-4 sm:px-5 py-3 border-t border-sky-100 dark:border-sky-950 bg-slate-50/70 dark:bg-[#0a1832] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 shrink-0">
           <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-500" />
+            <Sparkles className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
             <span>Spesifikasi barang terjamin 100% asli dari katalog Toko Galas</span>
           </div>
 
           <button
             onClick={() => setIsComparisonModalOpen(false)}
-            className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="self-end sm:self-auto px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >
             Tutup
           </button>

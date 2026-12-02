@@ -27,7 +27,7 @@ export const SecurityModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
       <div 
-        className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl relative space-y-6"
+        className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-2xl relative space-y-6"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -100,15 +100,15 @@ export const SecurityModal: React.FC = () => {
 
         {/* Interactive Encryption Simulator */}
         <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-3 text-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-bold flex items-center gap-1.5 text-amber-400">
-              <Lock className="w-3.5 h-3.5" />
+              <Lock className="w-3.5 h-3.5 shrink-0" />
               Simulasi Enkripsi Payload Transaksi Real-Time
             </span>
             <span className="text-[10px] text-slate-400 font-mono">STATUS: ACTIVE</span>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={testPayload}
@@ -118,7 +118,7 @@ export const SecurityModal: React.FC = () => {
             />
             <button
               onClick={handleSimulateEncrypt}
-              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition-colors shrink-0 flex items-center gap-1"
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl transition-colors shrink-0 flex items-center justify-center gap-1"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Enkripsi

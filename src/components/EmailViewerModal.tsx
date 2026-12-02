@@ -31,16 +31,16 @@ export const EmailViewerModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/60">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/60">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
               <Mail className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+            <div className="min-w-0">
+              <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                 Sistem Notifikasi Email Otomatis Pelanggan
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 truncate">
                 Faktur resmi & konfirmasi pengiriman yang dikirim langsung ke email Anda
               </p>
             </div>
@@ -112,26 +112,26 @@ export const EmailViewerModal: React.FC = () => {
               <div className="space-y-4">
                 {/* Meta details */}
                 <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs space-y-2">
-                  <div className="flex justify-between items-start">
-                    <div>
+                  <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
+                    <div className="min-w-0">
                       <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
                         {currentEmailToView.subject}
                       </h3>
-                      <p className="text-slate-500 mt-1">
+                      <p className="text-slate-500 mt-1 break-all">
                         Dari: <strong>sistem-faktur@tokoserbaada.id</strong> (Sistem Otomatis)
                       </p>
-                      <p className="text-slate-500">
+                      <p className="text-slate-500 break-all">
                         Kepada: <strong>{currentEmailToView.recipientEmail}</strong>
                       </p>
                     </div>
-                    <span className="font-mono text-[11px] text-slate-400">
+                    <span className="font-mono text-[11px] text-slate-400 shrink-0">
                       {currentEmailToView.timestamp}
                     </span>
                   </div>
                 </div>
 
                 {/* Simulated Email Body Content Container */}
-                <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-slate-900">
+                <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 text-slate-900 overflow-x-auto">
                   <div 
                     dangerouslySetInnerHTML={{ __html: currentEmailToView.htmlContent }}
                   />

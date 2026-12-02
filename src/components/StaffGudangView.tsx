@@ -453,7 +453,7 @@ export const StaffGudangView: React.FC = () => {
             <Boxes className="w-6 h-6 text-cyan-300" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-bold text-lg sm:text-xl text-white font-display">
                 Manajemen Stok Gudang & CRUD Barang
               </h1>
@@ -528,7 +528,7 @@ export const StaffGudangView: React.FC = () => {
                 <AlertTriangle className="w-5 h-5 text-amber-500" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
                     ⚠️ Notifikasi Otomatis: Peringatan Stok Minimum Gudang (Low Stock Alert)
                   </span>
@@ -542,7 +542,7 @@ export const StaffGudangView: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:self-center shrink-0">
               <button
                 onClick={() => {
                   setIsForecastModalOpen(true);
@@ -681,7 +681,7 @@ export const StaffGudangView: React.FC = () => {
           </div>
 
           {/* Filter Status Stok */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold shrink-0">
             <button
               onClick={() => setStockFilter('all')}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
@@ -1041,7 +1041,7 @@ export const StaffGudangView: React.FC = () => {
               Halaman <strong className="text-slate-800 dark:text-white">{gudangPage}</strong> dari {gudangTotalPages} ({filteredProducts.length} total SKU)
             </span>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
               <button
                 onClick={() => setGudangPage(1)}
                 disabled={gudangPage === 1}
@@ -1060,7 +1060,7 @@ export const StaffGudangView: React.FC = () => {
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
 
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 {Array.from({ length: gudangTotalPages }, (_, i) => i + 1).map(page => (
                   <button
                     key={page}
@@ -1100,8 +1100,8 @@ export const StaffGudangView: React.FC = () => {
 
       {/* MODAL 1: TAMBAH BARANG BARU KE GUDANG (CREATE) */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-lg w-full p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-600 text-white">
@@ -1139,7 +1139,7 @@ export const StaffGudangView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Kode SKU Gudang
@@ -1173,7 +1173,7 @@ export const StaffGudangView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Harga Jual (Rp)
@@ -1215,7 +1215,7 @@ export const StaffGudangView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Batas Minimum (Kritis)
@@ -1277,8 +1277,8 @@ export const StaffGudangView: React.FC = () => {
 
       {/* MODAL 2: EDIT DETAIL BARANG (UPDATE) */}
       {isEditModalOpen && editingProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-lg w-full p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-sky-500 text-white">
@@ -1315,7 +1315,7 @@ export const StaffGudangView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Kode SKU
@@ -1348,7 +1348,7 @@ export const StaffGudangView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Harga Jual (Rp)
@@ -1386,7 +1386,7 @@ export const StaffGudangView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                     Batas Minimum Kritis
@@ -1469,8 +1469,8 @@ export const StaffGudangView: React.FC = () => {
 
       {/* MODAL 4: PENERIMAAN PASOKAN BARANG MASUK DARI SUPPLIER */}
       {isInboundModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-md w-full p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white dark:bg-[#0a1628] rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border border-sky-200 dark:border-sky-900 shadow-2xl space-y-4">
             
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
               <div className="flex items-center gap-2">
@@ -1523,7 +1523,7 @@ export const StaffGudangView: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                       Jumlah Unit Masuk
@@ -1592,14 +1592,14 @@ export const StaffGudangView: React.FC = () => {
           <div className="bg-white dark:bg-[#081224] rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto border border-sky-300/40 dark:border-sky-800/60 shadow-2xl space-y-5 text-slate-900 dark:text-white">
             
             {/* Header Modal */}
-            <div className="sticky top-0 z-20 p-5 bg-gradient-to-r from-[#071329] via-[#0c234a] to-[#0284c7] text-white border-b border-sky-400/30 flex items-center justify-between rounded-t-3xl">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-cyan-300">
+            <div className="sticky top-0 z-20 p-4 sm:p-5 bg-gradient-to-r from-[#071329] via-[#0c234a] to-[#0284c7] text-white border-b border-sky-400/30 flex flex-wrap items-center justify-between gap-3 rounded-t-3xl">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-cyan-300 shrink-0">
                   <Sparkles className="w-6 h-6 animate-pulse" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-base sm:text-lg">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-extrabold text-sm sm:text-lg">
                       AI Peramalan Stok & Prediksi Tanggal Kritis
                     </h3>
                     <span className="px-2 py-0.5 rounded-md bg-cyan-400 text-slate-950 font-black text-[10px] tracking-wider uppercase">
@@ -2083,14 +2083,14 @@ export const StaffGudangView: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-100/80 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between rounded-b-3xl text-xs">
+            <div className="p-4 bg-slate-100/80 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-b-3xl text-xs">
               <span className="text-slate-400 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-cyan-500" />
-                Data diselaraskan secara realtime dengan riwayat mutasi & order Toko Galas
+                <ShieldCheck className="w-4 h-4 text-cyan-500 shrink-0" />
+                <span>Data diselaraskan secara realtime dengan riwayat mutasi & order Toko Galas</span>
               </span>
               <button
                 onClick={() => setIsForecastModalOpen(false)}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                className="self-end sm:self-auto px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer shrink-0"
               >
                 Tutup Jendela
               </button>

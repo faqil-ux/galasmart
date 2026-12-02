@@ -58,7 +58,7 @@ export const HeroSection: React.FC = () => {
         </div>
 
         {/* Content Container */}
-        <div className="relative z-10 max-w-5xl px-6 sm:px-10 py-8 sm:py-12 flex flex-col justify-center">
+        <div className="relative z-10 max-w-5xl px-4 sm:px-10 py-6 sm:py-12 flex flex-col justify-center">
           
           {/* Top Badges Strip - Toko Galas Signature */}
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold mb-3">
@@ -167,7 +167,7 @@ export const HeroSection: React.FC = () => {
 
       {/* Toko Galas Category Quick Filter Strip */}
       <section className="bg-white dark:bg-[#0c182c] rounded-2xl p-4 sm:p-5 border border-sky-100 dark:border-sky-900/60 shadow-sm">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80 mb-3">
           <div className="flex items-center gap-2">
             <Store className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <h2 className="font-bold text-sm text-slate-900 dark:text-white">
@@ -179,7 +179,7 @@ export const HeroSection: React.FC = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-7 gap-3 text-center">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3 text-center">
           {[
             { id: 'sembako', label: 'Sembako & Mie', icon: '🍚', bg: 'bg-amber-500/10 text-amber-600' },
             { id: 'alat-tulis', label: 'Alat Tulis ATK', icon: '✏️', bg: 'bg-blue-500/10 text-blue-600' },

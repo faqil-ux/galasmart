@@ -47,7 +47,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ isOpen, 
     <>
       {/* 1. FLOATING PUSH TOAST POPUP (LIVE UPDATE) */}
       {activePushToast && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 max-w-sm w-full bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700 animate-in slide-in-from-top-4 duration-300 flex items-start justify-between gap-3">
+        <div className="fixed top-20 left-4 right-4 sm:left-auto sm:right-8 z-50 max-w-sm sm:w-full bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700 animate-in slide-in-from-top-4 duration-300 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 shrink-0 mt-0.5">
               {getIcon(activePushToast.type)}
@@ -79,7 +79,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ isOpen, 
         <div className="fixed inset-0 z-50 overflow-hidden bg-slate-950/60 backdrop-blur-sm">
           <div className="absolute inset-0" onClick={onClose} />
 
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
             <div className="w-screen max-w-sm bg-white dark:bg-[#081326] border-l border-sky-100 dark:border-sky-950/80 shadow-2xl flex flex-col">
               
               {/* Header with Navy & Sky Blue Gradient Accent */}

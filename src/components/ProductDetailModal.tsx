@@ -135,7 +135,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
         </button>
 
         {/* Modal Grid Layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 sm:p-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 p-4 sm:p-8">
           
           {/* Gallery Slot (Left Column) - Interactive Zoom-on-Hover */}
           <div className="flex flex-col gap-4">
@@ -210,7 +210,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
           <div className="flex flex-col justify-between">
             <div>
               {/* Unboxed Metadata Header */}
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mb-2 pr-8 sm:pr-0">
                 <span className="uppercase font-semibold tracking-wider text-amber-600 dark:text-amber-400">
                   {product.category}
                 </span>
@@ -253,7 +253,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
               {/* Price Row with Direct Price Drop Alert Button */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-baseline gap-3">
+                <div className="flex flex-wrap items-baseline gap-2 sm:gap-3">
                   <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums">
                     Rp {product.price.toLocaleString('id-ID')}
                   </div>
@@ -432,10 +432,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                           </div>
                         </div>
 
-                        <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0c182c]/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                        <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0c182c]/70 border border-slate-200 dark:border-slate-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
                           <span>Harga patokan saat ini: <strong className="text-slate-900 dark:text-white font-mono">Rp {product.price.toLocaleString('id-ID')}</strong></span>
                           <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1 font-semibold">
-                            <TrendingDown className="w-3.5 h-3.5" />
+                            <TrendingDown className="w-3.5 h-3.5 shrink-0" />
                             Email dikirim jika harga &lt; Rp {product.price.toLocaleString('id-ID')}
                           </span>
                         </div>
@@ -523,7 +523,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           <button
                             type="button"
                             onClick={() => {
@@ -695,9 +695,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
             {/* Sticky Action Footer */}
             <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
                 {/* Quantity Stepper */}
-                <div className="flex items-center border border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-800">
+                <div className="flex items-center justify-between sm:justify-start self-start sm:self-auto border border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-800">
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
                     disabled={quantity <= 1 || isOutOfStock}
@@ -718,11 +718,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 </div>
 
                 {/* Primary Add to Cart / Buy Now */}
-                <div className="flex-1 flex gap-2">
+                <div className="flex-1 flex flex-wrap sm:flex-nowrap gap-2">
                   <button
                     onClick={() => handleAddToCart(false)}
                     disabled={isOutOfStock}
-                    className={`flex-1 py-3 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-sm ${
+                    className={`flex-1 py-3 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-sm whitespace-nowrap ${
                       isOutOfStock
                         ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
                         : addedAnimation
@@ -744,7 +744,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   <button
                     onClick={handleBuyNow}
                     disabled={isOutOfStock}
-                    className="py-3 px-5 rounded-xl font-black text-xs bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white transition-all shadow-md shadow-sky-500/25 disabled:opacity-40 whitespace-nowrap active:scale-95 cursor-pointer"
+                    className="flex-1 sm:flex-none py-3 px-5 rounded-xl font-black text-xs bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-sky-400 text-white transition-all shadow-md shadow-sky-500/25 disabled:opacity-40 whitespace-nowrap active:scale-95 cursor-pointer"
                   >
                     Beli Sekarang
                   </button>

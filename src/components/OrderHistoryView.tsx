@@ -387,11 +387,11 @@ export const OrderHistoryView: React.FC = () => {
 
             {/* Courier & Tracking Code Info */}
             <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-slate-600 dark:text-slate-300">Jasa Pengiriman</span>
-                <span className="font-bold text-slate-900 dark:text-white">JNE Express Regular (Kurir Mitra Galas)</span>
+                <span className="font-bold text-slate-900 dark:text-white text-right">JNE Express Regular (Kurir Mitra Galas)</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="text-slate-600 dark:text-slate-300">Nomor Resi Logistik</span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-bold text-sky-700 dark:text-sky-300">JNE882910442JKT</span>
@@ -418,7 +418,7 @@ export const OrderHistoryView: React.FC = () => {
                     <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-gradient-to-tr from-sky-400 to-blue-600 border-2 border-white dark:border-[#091528] ring-2 ring-sky-500/30" />
                     
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
                         <span className="font-bold text-slate-900 dark:text-white capitalize">
                           {item.status.replace('_', ' ')}
                         </span>

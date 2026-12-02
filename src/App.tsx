@@ -354,7 +354,7 @@ const StoreContent: React.FC = () => {
                         </div>
 
                         {/* Pagination Buttons */}
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
                           {/* First Page Button */}
                           <button
                             onClick={() => handlePageChange(1)}
@@ -433,15 +433,15 @@ const StoreContent: React.FC = () => {
 
             {/* Quality Story & Proof Adjacency Section */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-              <div className="bg-white dark:bg-[#081427] rounded-3xl border border-sky-100 dark:border-sky-900/70 p-8 sm:p-10 shadow-sm relative overflow-hidden">
+              <div className="bg-white dark:bg-[#081427] rounded-3xl border border-sky-100 dark:border-sky-900/70 p-5 sm:p-10 shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-sky-400/10 via-blue-500/5 to-transparent rounded-full blur-2xl pointer-events-none" />
                 <div className="max-w-3xl relative z-10">
-                  <div className="flex items-center gap-2 text-xs font-medium text-sky-600 dark:text-sky-400 mb-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-sky-600 dark:text-sky-400 mb-2">
                     <span className="font-bold">Toserba Komplet & Terpercaya</span>
                     <span aria-hidden="true">·</span>
                     <span>Segala Ada Langsung Sampai</span>
                   </div>
-                  <h2 className="text-2xl font-bold font-display text-slate-900 dark:text-white">
+                  <h2 className="text-xl sm:text-2xl font-bold font-display text-slate-900 dark:text-white">
                     Toko Galas (GALAS Mart): Sembako, Jajanan & Alat Listrik
                   </h2>
                   <p className="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -483,7 +483,7 @@ const StoreContent: React.FC = () => {
       {/* Footer (Clean, Quiet, Anti-Slop) */}
       <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-8 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-center">
             <span className="font-bold text-slate-900 dark:text-white font-display">
               Toko Galas (GALAS Mart)
             </span>
@@ -491,7 +491,7 @@ const StoreContent: React.FC = () => {
             <span>Segala Ada, Langsung Sampai</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px]">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-center">
             <button
               onClick={() => setIsSecurityModalOpen(true)}
               className="hover:text-slate-900 dark:hover:text-white transition-colors"

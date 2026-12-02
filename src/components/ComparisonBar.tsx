@@ -14,8 +14,8 @@ export const ComparisonBar: React.FC = () => {
   if (comparisonProducts.length === 0 || isComparisonModalOpen) return null;
 
   return (
-    <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-xl w-[92%] sm:w-auto animate-in slide-in-from-bottom duration-300">
-      <div className="p-3 sm:px-5 sm:py-3.5 rounded-2xl sm:rounded-3xl bg-slate-950/90 dark:bg-[#071329]/95 text-white backdrop-blur-md border border-sky-400/40 shadow-2xl flex items-center justify-between sm:justify-start gap-3 sm:gap-5">
+    <div className="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 max-w-xl w-[calc(100%-1.5rem)] sm:w-auto animate-in slide-in-from-bottom duration-300">
+      <div className="p-2.5 sm:px-5 sm:py-3.5 rounded-2xl sm:rounded-3xl bg-slate-950/90 dark:bg-[#071329]/95 text-white backdrop-blur-md border border-sky-400/40 shadow-2xl flex items-center justify-between sm:justify-start gap-2 sm:gap-5">
         
         {/* Left Thumbnails & Counter */}
         <div className="flex items-center gap-2.5">
@@ -64,12 +64,12 @@ export const ComparisonBar: React.FC = () => {
         </div>
 
         {/* Right Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             onClick={() => setIsComparisonModalOpen(true)}
-            className="px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-extrabold text-xs shadow-md shadow-cyan-500/25 active:scale-95 transition-transform flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-extrabold text-xs shadow-md shadow-cyan-500/25 active:scale-95 transition-transform flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
-            <span>Bandingkan Sekarang</span>
+            <span>Bandingkan<span className="hidden sm:inline"> Sekarang</span></span>
             <span className="px-1.5 py-0.2 rounded-full bg-slate-950/20 text-[10px] font-mono">
               {comparisonProducts.length}
             </span>

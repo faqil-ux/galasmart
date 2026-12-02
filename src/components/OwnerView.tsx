@@ -406,7 +406,7 @@ export const OwnerView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
             
             {/* Toggle Metrik Weekly */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setWeeklyMetric('revenue')}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
@@ -537,7 +537,7 @@ export const OwnerView: React.FC = () => {
         </div>
 
         {/* Visualisasi Recharts untuk 7 Hari Terakhir */}
-        <div className="h-72 w-full pt-2">
+        <div className="h-64 sm:h-72 w-full pt-2">
           <ResponsiveContainer width="100%" height="100%">
             {weeklyChartType === 'area' ? (
               <AreaChart data={weeklySalesData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -742,14 +742,14 @@ export const OwnerView: React.FC = () => {
 
         {/* Breakdown Jalur 7 Hari Terakhir (Day-by-Day Strip) */}
         <div className="pt-2 border-t border-sky-100 dark:border-sky-950">
-          <div className="flex items-center justify-between mb-3 text-xs text-slate-500 font-semibold">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3 text-xs text-slate-500 font-semibold">
             <span>Rincian Harian 7 Hari Terakhir:</span>
             <span className="font-mono text-[11px] text-sky-600 dark:text-sky-400">
               Sinkronisasi realtime pesanan masuk
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
             {weeklySalesData.map((day, idx) => {
               const isAhead = day.targetDiff >= 0;
               return (
@@ -808,8 +808,8 @@ export const OwnerView: React.FC = () => {
         {/* Header Seksi Recharts */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-sky-100 dark:border-sky-950 pb-5">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-500">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <div className="p-1.5 rounded-lg bg-sky-500/10 text-sky-500 shrink-0">
                 <BarChart3 className="w-5 h-5 text-sky-500" />
               </div>
               <h2 className="text-base sm:text-lg font-bold font-display text-slate-900 dark:text-white">
@@ -828,7 +828,7 @@ export const OwnerView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
             
             {/* Filter Kuartal */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setSelectedQuarter('all')}
                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
@@ -882,7 +882,7 @@ export const OwnerView: React.FC = () => {
             </div>
 
             {/* Toggle Metrik Recharts */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setRechartsMetric('revenue')}
                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
@@ -945,7 +945,7 @@ export const OwnerView: React.FC = () => {
         </div>
 
         {/* Render Komponen Recharts Container */}
-        <div className="h-72 w-full pt-2">
+        <div className="h-64 sm:h-72 w-full pt-2">
           <ResponsiveContainer width="100%" height="100%">
             {rechartsChartType === 'area' ? (
               <AreaChart data={filteredMonthlyData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -1195,7 +1195,7 @@ export const OwnerView: React.FC = () => {
           </div>
 
           {/* Toggle Metrik Hari Ini */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl text-xs font-semibold self-start sm:self-auto">
             <button
               onClick={() => setChartMetric('revenue')}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
@@ -1220,8 +1220,8 @@ export const OwnerView: React.FC = () => {
         </div>
 
         {/* Visual Realtime Bar Chart */}
-        <div className="pt-4">
-          <div className="h-56 flex items-end justify-between gap-2 sm:gap-4 px-2 border-b border-sky-100 dark:border-sky-950 pb-2">
+        <div className="pt-4 overflow-x-auto no-scrollbar">
+          <div className="h-56 min-w-[420px] flex items-end justify-between gap-2 sm:gap-4 px-2 border-b border-sky-100 dark:border-sky-950 pb-2">
             {hourlySales.map((item, idx) => {
               const isCurrent = idx === hourlySales.length - 1;
               const displayVal = chartMetric === 'revenue' 
@@ -1276,7 +1276,7 @@ export const OwnerView: React.FC = () => {
         
         {/* Top Produk Terjual Hari Ini */}
         <div className="bg-white dark:bg-[#0a1628] p-5 sm:p-6 rounded-3xl border border-sky-100 dark:border-sky-900/60 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sky-100 dark:border-sky-950">
             <div className="flex items-center gap-2">
               <Flame className="w-4 h-4 text-sky-500" />
               <h3 className="font-bold text-sm text-slate-900 dark:text-white">
@@ -1354,7 +1354,7 @@ export const OwnerView: React.FC = () => {
 
         {/* Live Transaksi Terakhir Hari Ini */}
         <div className="bg-white dark:bg-[#0a1628] p-5 sm:p-6 rounded-3xl border border-sky-100 dark:border-sky-900/60 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-sky-100 dark:border-sky-950">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-emerald-500" />
               <h3 className="font-bold text-sm text-slate-900 dark:text-white">
@@ -1432,7 +1432,7 @@ export const OwnerView: React.FC = () => {
       {isPdfModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
           <div 
-            className="bg-white dark:bg-[#091528] rounded-3xl max-w-md w-full p-6 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
+            className="bg-white dark:bg-[#091528] rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-sky-100 dark:border-sky-950">
@@ -1462,7 +1462,7 @@ export const OwnerView: React.FC = () => {
                 <label className="block text-slate-600 dark:text-slate-300 mb-1.5 font-semibold">
                   Pilih Periode Laporan:
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -1530,7 +1530,7 @@ export const OwnerView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsPdfModalOpen(false)}
@@ -1557,17 +1557,17 @@ export const OwnerView: React.FC = () => {
       {isSmartPlannerOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
           <div 
-            className="bg-white dark:bg-[#091528] rounded-3xl max-w-2xl w-full p-6 border border-cyan-400/30 shadow-2xl relative space-y-5 max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-[#091528] rounded-3xl max-w-2xl w-full p-5 sm:p-6 border border-cyan-400/30 shadow-2xl relative space-y-5 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal */}
             <div className="flex items-center justify-between pb-4 border-b border-sky-100 dark:border-sky-950">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-cyan-500/20">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-cyan-500/20 shrink-0">
                   <Sparkles className="w-5 h-5 text-slate-950" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2 font-display">
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white flex flex-wrap items-center gap-2 font-display">
                     <span>AI Smart Planner Toko Galas</span>
                     <span className="px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-300 font-extrabold text-[10px] uppercase">
                       Executive Advisor
@@ -1588,7 +1588,7 @@ export const OwnerView: React.FC = () => {
 
             {/* Controls Konfigurasi Musim & Tombol Generate Ulang */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-sky-100 dark:border-sky-900/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 text-xs">
-              <div className="grid grid-cols-2 gap-2 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1">
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1 font-semibold">Musim / Event Target</label>
                   <select

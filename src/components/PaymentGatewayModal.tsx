@@ -151,37 +151,39 @@ export const PaymentGatewayModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header with Navy & Sky Blue Gradient */}
-        <div className="p-4 sm:p-5 border-b border-sky-900/60 flex items-center justify-between bg-gradient-to-r from-[#060e1f] via-[#0c2246] to-[#0284c7] text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/10 backdrop-blur-md text-sky-300 flex items-center justify-center border border-white/20 shadow-inner">
+        <div className="p-4 sm:p-5 border-b border-sky-900/60 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#060e1f] via-[#0c2246] to-[#0284c7] text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-white/10 backdrop-blur-md text-sky-300 flex items-center justify-center border border-white/20 shadow-inner shrink-0">
               <Lock className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="font-bold text-xs sm:text-sm text-white flex items-center gap-1.5 font-display">
-                GalasPay Gateway Terintegrasi
+            <div className="min-w-0">
+              <h2 className="font-bold text-xs sm:text-sm text-white flex flex-wrap items-center gap-1.5 font-display">
+                <span>GalasPay Gateway Terintegrasi</span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                   Resmi BI
                 </span>
               </h2>
-              <p className="text-[11px] text-sky-200 font-mono">
+              <p className="text-[11px] text-sky-200 font-mono truncate">
                 Pesanan #{currentPaymentOrder.orderNumber}
               </p>
             </div>
           </div>
 
-          {!paymentDone && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-mono text-xs font-bold tabular-nums">
-              <Clock className="w-3.5 h-3.5 text-sky-300" />
-              <span>{formattedTime}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 ml-auto shrink-0">
+            {!paymentDone && (
+              <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-mono text-xs font-bold tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-sky-300" />
+                <span>{formattedTime}</span>
+              </div>
+            )}
 
-          <button
-            onClick={() => setIsPaymentModalOpen(false)}
-            className="p-1.5 rounded-full hover:bg-white/10 text-sky-200 hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            <button
+              onClick={() => setIsPaymentModalOpen(false)}
+              className="p-1.5 rounded-full hover:bg-white/10 text-sky-200 hover:text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Modal Body */}
@@ -203,17 +205,17 @@ export const PaymentGatewayModal: React.FC = () => {
               </div>
 
               <div className="p-4 bg-sky-50/50 dark:bg-[#0c182c] rounded-2xl border border-sky-100 dark:border-sky-900/60 text-xs text-left space-y-2">
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-2 text-slate-500 dark:text-slate-400">
                   <span>Nomor Referensi Transaksi (RRN)</span>
-                  <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{currentPaymentOrder.paymentReference}</span>
+                  <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold text-right break-all">{currentPaymentOrder.paymentReference}</span>
                 </div>
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-2 text-slate-500 dark:text-slate-400">
                   <span>Metode Pembayaran</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 uppercase">{currentPaymentOrder.paymentMethod}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 uppercase text-right">{currentPaymentOrder.paymentMethod}</span>
                 </div>
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between gap-2 text-slate-500 dark:text-slate-400">
                   <span>Status Pengiriman</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Sedang Diproses & Dikemas Gudang</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-right">Sedang Diproses & Dikemas Gudang</span>
                 </div>
               </div>
 
@@ -372,7 +374,7 @@ export const PaymentGatewayModal: React.FC = () => {
                   </div>
 
                   {/* Testing Actions Row: Real Testing or Interactive Simulator */}
-                  <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <button
                       onClick={handleDownloadQris}
                       className="py-2.5 px-3 rounded-xl border border-sky-200 dark:border-sky-800 text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-950/40 flex items-center justify-center gap-1.5 transition-colors font-medium"
@@ -431,13 +433,13 @@ export const PaymentGatewayModal: React.FC = () => {
                     <span className="text-[11px] text-slate-500 uppercase font-semibold">
                       Nomor Virtual Account ({currentPaymentOrder.paymentMethod.replace('va_', '').toUpperCase()})
                     </span>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-xl sm:text-2xl font-mono font-bold tracking-wider text-slate-900 dark:text-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
+                      <span className="text-lg sm:text-2xl font-mono font-bold tracking-wider text-slate-900 dark:text-white break-all">
                         {vaNumber}
                       </span>
                       <button
                         onClick={handleCopyVa}
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 hover:bg-slate-100 transition-colors"
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 hover:bg-slate-100 transition-colors shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         {copiedVa ? 'Tersalin!' : 'Salin'}
