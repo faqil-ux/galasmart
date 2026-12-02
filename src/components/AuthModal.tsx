@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   User as UserIcon, 
@@ -61,6 +61,15 @@ export const AuthModal: React.FC = () => {
   const [profEmail, setProfEmail] = useState(currentUser.email);
   const [profPhone, setProfPhone] = useState(currentUser.phone);
   const [profAddress, setProfAddress] = useState(currentUser.address);
+
+  useEffect(() => {
+    if (isAuthModalOpen) {
+      setProfName(currentUser.name);
+      setProfEmail(currentUser.email);
+      setProfPhone(currentUser.phone);
+      setProfAddress(currentUser.address);
+    }
+  }, [isAuthModalOpen, currentUser]);
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,8 +169,17 @@ export const AuthModal: React.FC = () => {
     setIsAuthModalOpen(false);
   };
 
+  if (!isAuthModalOpen) return null;
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
+      onClick={() => {
+        setIsAuthModalOpen(false);
+        setAuthModalNotice(null);
+        setAuthError(null);
+      }}
+    >
       <div 
         className="bg-white dark:bg-[#071329] rounded-3xl max-w-xl w-full p-6 sm:p-7 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
         onClick={(e) => e.stopPropagation()}
