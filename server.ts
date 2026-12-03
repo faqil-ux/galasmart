@@ -46,10 +46,70 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = process.env.PORT || 3000;
 
+// Normalize serverless request URL & body stream state when deployed on Vercel
+if (process.env.VERCEL) {
+  app.use((req: Request & { _body?: boolean }, _res: Response, next: NextFunction) => {
+    if (
+      typeof req.url === 'string' &&
+      (req.url.startsWith('/db/') || req.url.startsWith('/ai/') || req.url === '/db' || req.url === '/ai')
+    ) {
+      req.url = `/api${req.url}`;
+    }
+    if (req.body !== undefined && req.readableEnded && req._body === undefined) {
+      req._body = true;
+    }
+    next();
+  });
+}
+
 app.use(express.json({ limit: '2mb' }));
 
-// Ephemeral in-memory fallback for signing session tokens (never persisted or exposed in .env.example)
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Ephemeral fallback when neither SESSION_SECRET nor Neon DB is configured
+const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+let cachedSessionSecret: string | null = null;
+let sessionSecretPromise: Promise<string> | null = null;
+
+async function getSessionSecret(): Promise<string> {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret) return envSecret;
+  if (cachedSessionSecret) return cachedSessionSecret;
+
+  if (isNeonConfigured()) {
+    if (!sessionSecretPromise) {
+      sessionSecretPromise = (async () => {
+        try {
+          await ensureNeonSchemaAndSeed();
+          const pool = getNeonPool();
+          const existing = await pool.query(
+            `SELECT value FROM app_meta WHERE key = 'session_signing_secret' LIMIT 1`
+          );
+          if (existing.rows[0]?.value) {
+            cachedSessionSecret = String(existing.rows[0].value);
+            return cachedSessionSecret;
+          }
+          const generated = crypto.randomBytes(32).toString('hex');
+          await pool.query(
+            `INSERT INTO app_meta (key, value) VALUES ('session_signing_secret', $1) ON CONFLICT (key) DO NOTHING`,
+            [generated]
+          );
+          const finalRow = await pool.query(
+            `SELECT value FROM app_meta WHERE key = 'session_signing_secret' LIMIT 1`
+          );
+          cachedSessionSecret = String(finalRow.rows[0]?.value || generated);
+          return cachedSessionSecret;
+        } catch (err) {
+          console.error('Failed to resolve session signing secret from Neon:', err);
+          return EPHEMERAL_FALLBACK_SECRET;
+        } finally {
+          sessionSecretPromise = null;
+        }
+      })();
+    }
+    return sessionSecretPromise;
+  }
+
+  return EPHEMERAL_FALLBACK_SECRET;
+}
 
 interface SessionPayload {
   userId: string;
@@ -57,21 +117,23 @@ interface SessionPayload {
   exp: number;
 }
 
-function signSessionToken(payload: Omit<SessionPayload, 'exp'>): string {
+async function signSessionToken(payload: Omit<SessionPayload, 'exp'>): Promise<string> {
+  const secret = await getSessionSecret();
   const fullPayload: SessionPayload = {
     ...payload,
     exp: Date.now() + 1000 * 60 * 60 * 12 // 12 hours
   };
   const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-function verifySessionToken(token: string): SessionPayload | null {
+async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
     const [encoded, sig] = token.split('.');
     if (!encoded || !sig) return null;
-    const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+    const secret = await getSessionSecret();
+    const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
     const a = Buffer.from(sig);
     const b = Buffer.from(expectedSig);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
@@ -88,18 +150,23 @@ interface AuthedRequest extends Request {
 }
 
 const requireRoles = (allowedRoles: UserRole[]) => {
-  return (req: AuthedRequest, res: Response, next: NextFunction) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Sesi tidak ditemukan. Silakan masuk terlebih dahulu.' });
+  return async (req: AuthedRequest, res: Response, next: NextFunction) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'Sesi tidak ditemukan. Silakan masuk terlebih dahulu.' });
+      }
+      const token = authHeader.slice(7).trim();
+      const session = await verifySessionToken(token);
+      if (!session || !allowedRoles.includes(session.role)) {
+        return res.status(403).json({ error: 'Akses ditolak untuk peran ini.' });
+      }
+      req.session = session;
+      next();
+    } catch (err) {
+      console.error('Auth middleware error:', err);
+      return res.status(500).json({ error: 'Gagal memverifikasi sesi.' });
     }
-    const token = authHeader.slice(7).trim();
-    const session = verifySessionToken(token);
-    if (!session || !allowedRoles.includes(session.role)) {
-      return res.status(403).json({ error: 'Akses ditolak untuk peran ini.' });
-    }
-    req.session = session;
-    next();
   };
 };
 
@@ -638,7 +705,7 @@ app.post('/api/db/session', async (req, res) => {
           });
         }
 
-        const token = signSessionToken({ userId: row.id, role: userRole });
+        const token = await signSessionToken({ userId: row.id, role: userRole });
         return res.json({
           success: true,
           token,
@@ -671,7 +738,7 @@ app.post('/api/db/session', async (req, res) => {
             error: 'Kata sandi tidak sesuai dengan akun Anda.'
           });
         }
-        const token = signSessionToken({ userId: memMatch.user.id, role: 'customer' });
+        const token = await signSessionToken({ userId: memMatch.user.id, role: 'customer' });
         return res.json({ success: true, token, role: 'customer', user: memMatch.user });
       }
     }
@@ -704,7 +771,7 @@ app.post('/api/db/session', async (req, res) => {
         });
       }
 
-      const token = signSessionToken({ userId: targetSysAcc.user.id, role: targetSysAcc.role });
+      const token = await signSessionToken({ userId: targetSysAcc.user.id, role: targetSysAcc.role });
       return res.json({
         success: true,
         token,
@@ -754,7 +821,7 @@ app.post('/api/db/users/register', async (req, res) => {
       });
     }
 
-    const token = signSessionToken({ userId: safeUser.id, role: 'customer' });
+    const token = await signSessionToken({ userId: safeUser.id, role: 'customer' });
     return res.json({ success: true, persisted: isNeonConfigured(), token, user: safeUser });
   } catch (err) {
     console.error('Register user DB error:', err);
@@ -1095,21 +1162,30 @@ app.post('/api/db/chat', async (req, res) => {
   }
 });
 
-// Vite middleware in dev or static files in production
-if (process.env.NODE_ENV !== 'production') {
-  const { createServer } = await import('vite');
-  const vite = await createServer({
-    server: { middlewareMode: true },
-    appType: 'spa'
-  });
-  app.use(vite.middlewares);
-} else {
-  app.use(express.static(path.resolve(__dirname, 'dist')));
-  app.get('*', (_req, res) => {
-    res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+// Start local HTTP server (Vite dev middleware or built static assets) outside Vercel serverless runtime
+async function startLocalServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const vitePkg = 'vite';
+    const { createServer } = await import(vitePkg);
+    const vite = await createServer({
+      server: { middlewareMode: true },
+      appType: 'spa'
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(path.resolve(__dirname, 'dist')));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+    });
+  }
+
+  app.listen(port, () => {
+    console.log(`Toko Galas Full-Stack Server running on port ${port}`);
   });
 }
 
-app.listen(port, () => {
-  console.log(`Toko Galas Full-Stack Server running on port ${port}`);
-});
+if (!process.env.VERCEL) {
+  void startLocalServer();
+}
+
+export default app;
