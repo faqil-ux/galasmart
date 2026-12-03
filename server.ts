@@ -46,15 +46,29 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const port = process.env.PORT || 3000;
 
+const IS_VERCEL = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.NOW_REGION);
+
 // Normalize serverless request URL & body stream state when deployed on Vercel
-if (process.env.VERCEL) {
+if (IS_VERCEL) {
   app.use((req: Request & { _body?: boolean }, _res: Response, next: NextFunction) => {
-    if (
-      typeof req.url === 'string' &&
-      (req.url.startsWith('/db/') || req.url.startsWith('/ai/') || req.url === '/db' || req.url === '/ai')
-    ) {
-      req.url = `/api${req.url}`;
+    try {
+      const urlObj = new URL(req.url || '/', 'http://localhost');
+      const rewrittenPath = urlObj.searchParams.get('__path');
+      if (rewrittenPath !== null) {
+        urlObj.searchParams.delete('__path');
+        const cleanSubPath = rewrittenPath.replace(/^\/+/, '');
+        const qs = urlObj.searchParams.toString();
+        req.url = `/api/${cleanSubPath}${qs ? `?${qs}` : ''}`;
+      } else if (
+        typeof req.url === 'string' &&
+        (req.url.startsWith('/db/') || req.url.startsWith('/ai/') || req.url === '/db' || req.url === '/ai')
+      ) {
+        req.url = `/api${req.url}`;
+      }
+    } catch {
+      // keep original req.url if URL parsing fails
     }
+
     if (req.body !== undefined && req.readableEnded && req._body === undefined) {
       req._body = true;
     }
@@ -1184,7 +1198,7 @@ async function startLocalServer() {
   });
 }
 
-if (!process.env.VERCEL) {
+if (!IS_VERCEL) {
   void startLocalServer();
 }
 
