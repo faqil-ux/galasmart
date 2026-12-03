@@ -4,8 +4,12 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index?__path=$1"
+      "source": "/api/db/(.*)",
+      "destination": "/api/handler?__path=db/$1"
+    },
+    {
+      "source": "/api/ai/(.*)",
+      "destination": "/api/handler?__path=ai/$1"
     },
     {
       "source": "/((?!api/).*)",

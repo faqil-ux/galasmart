@@ -1176,6 +1176,12 @@ app.post('/api/db/chat', async (req, res) => {
   }
 });
 
+app.all('/api/*', (req, res) => {
+  return res.status(404).json({
+    error: `Endpoint API tidak ditemukan: ${req.method} ${req.url}`
+  });
+});
+
 // Start local HTTP server (Vite dev middleware or built static assets) outside Vercel serverless runtime
 async function startLocalServer() {
   if (process.env.NODE_ENV !== 'production') {

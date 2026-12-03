@@ -2787,6 +2787,11 @@ app.post("/api/db/chat", async (req, res) => {
     return res.status(500).json({ error: "Gagal menyimpan pesan chat." });
   }
 });
+app.all("/api/*", (req, res) => {
+  return res.status(404).json({
+    error: `Endpoint API tidak ditemukan: ${req.method} ${req.url}`
+  });
+});
 async function startLocalServer() {
   if (process.env.NODE_ENV !== "production") {
     const vitePkg = "vite";
