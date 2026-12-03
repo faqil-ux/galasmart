@@ -1,4 +1,5 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -35,7 +36,7 @@ import {
   ensureNeonSchemaAndSeed
 } from './src/db/neon.ts';
 import { SYSTEM_ACCOUNTS } from './src/data/initialData.ts';
-import { User, UserRole } from './src/types/index.ts';
+import type { User, UserRole } from './src/types/index.ts';
 
 dotenv.config();
 
@@ -561,6 +562,8 @@ function resolveSystemAccount(cleanId: string, selectedRole?: UserRole | null) {
   const exactMatch = SYSTEM_ACCOUNTS.find(
     acc =>
       acc.email.toLowerCase() === cleanId ||
+      acc.user.email.toLowerCase() === cleanId ||
+      acc.user.name.toLowerCase() === cleanId ||
       acc.email.split('@')[0].toLowerCase() === cleanId ||
       acc.role.toLowerCase() === cleanId ||
       acc.label.toLowerCase() === cleanId ||
@@ -580,7 +583,7 @@ function resolveSystemAccount(cleanId: string, selectedRole?: UserRole | null) {
   if (cleanId.includes('admin')) {
     return SYSTEM_ACCOUNTS.find(a => a.role === 'admin') || null;
   }
-  if (cleanId === 'pembeli' || cleanId === 'customer' || cleanId === 'pelanggan') {
+  if (cleanId.includes('pembeli') || cleanId.includes('customer') || cleanId.includes('pelanggan')) {
     return SYSTEM_ACCOUNTS.find(a => a.role === 'customer') || null;
   }
   return null;

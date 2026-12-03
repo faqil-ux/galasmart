@@ -84,22 +84,25 @@ export const AuthModal: React.FC = () => {
       setShowLoginPassword(false);
       setShowRegPassword(false);
       setAuthError(null);
-
-      if (authModalMode === 'login' && authTargetRole) {
-        const acc = SYSTEM_ACCOUNTS.find(a => a.role === authTargetRole);
-        if (acc) {
-          setLoginIdentifier(getRoleDisplayInput(acc.role));
-          setDetectedRole({ label: acc.label, role: acc.role, user: acc.user });
-          setLoginPassword('');
-          setTimeout(() => passwordInputRef.current?.focus(), 60);
-        }
-      }
     } else {
       setLoginPassword('');
       setShowLoginPassword(false);
       setShowRegPassword(false);
     }
-  }, [isAuthModalOpen, authModalMode, authTargetRole, currentUser]);
+  }, [isAuthModalOpen, currentUser]);
+
+  useEffect(() => {
+    if (isAuthModalOpen && authModalMode === 'login' && authTargetRole) {
+      const acc = SYSTEM_ACCOUNTS.find(a => a.role === authTargetRole);
+      if (acc) {
+        setLoginIdentifier(getRoleDisplayInput(acc.role));
+        setDetectedRole({ label: acc.label, role: acc.role, user: acc.user });
+        setLoginPassword('');
+        setAuthError(null);
+        setTimeout(() => passwordInputRef.current?.focus(), 60);
+      }
+    }
+  }, [isAuthModalOpen, authModalMode, authTargetRole]);
 
   const handleCloseModal = () => {
     setIsAuthModalOpen(false);
@@ -152,7 +155,7 @@ export const AuthModal: React.FC = () => {
     } else if (val.includes('admin') || val.includes('administrator') || val.includes('pengelola')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'admin');
       setDetectedRole({ label: acc?.label || 'Admin (Akses Penuh Toko)', role: 'admin', user: acc?.user });
-    } else if (val === 'pembeli' || val === 'customer' || val === 'pelanggan') {
+    } else if (val.includes('pembeli') || val.includes('customer') || val.includes('pelanggan')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'customer');
       setDetectedRole({ label: acc?.label || 'Pembeli (Customer)', role: 'customer', user: acc?.user });
     } else {
@@ -160,6 +163,8 @@ export const AuthModal: React.FC = () => {
       const matchedAcc = SYSTEM_ACCOUNTS.find(
         acc =>
           acc.email.toLowerCase() === val ||
+          acc.user.email.toLowerCase() === val ||
+          acc.user.name.toLowerCase() === val ||
           acc.email.split('@')[0].toLowerCase() === val ||
           (normalizedPhone.length >= 6 && acc.phone.replace(/[^0-9]/g, '') === normalizedPhone)
       );
@@ -226,11 +231,11 @@ export const AuthModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
       onClick={handleCloseModal}
     >
       <div 
-        className="bg-white dark:bg-[#071329] rounded-3xl max-w-xl w-full p-6 sm:p-7 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
+        className="bg-white dark:bg-[#071329] rounded-3xl max-w-xl w-full p-5 sm:p-7 my-auto border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         

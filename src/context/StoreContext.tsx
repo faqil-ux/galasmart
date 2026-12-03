@@ -372,7 +372,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           selectedRole
         })
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => null);
+
+      if (!data || typeof data !== 'object') {
+        return {
+          success: false,
+          message: `Server autentikasi belum merespons JSON (HTTP ${res.status}). Silakan muat ulang halaman lalu coba lagi.`
+        };
+      }
 
       if (!res.ok || !data?.success || !data?.user || !data?.token) {
         return {

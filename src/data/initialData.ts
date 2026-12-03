@@ -1,4 +1,4 @@
-import { Product, Coupon, Order, User, UserRole, ProductReview, EmailNotification, PushNotification, ChatMessage } from '../types';
+import type { Product, Coupon, Order, User, UserRole, ProductReview, EmailNotification, PushNotification, ChatMessage } from '../types/index.ts';
 
 export const HERO_IMAGE = '/src/assets/images/hero_general_store_1790821299967.jpg';
 export const COFFEE_IMAGE = '/src/assets/images/product_specialty_coffee_1790821313149.jpg';

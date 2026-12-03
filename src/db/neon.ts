@@ -1,6 +1,6 @@
 import { Pool } from 'pg';
 import crypto from 'crypto';
-import {
+import type {
   Product,
   Coupon,
   Order,
@@ -86,15 +86,15 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 // Pre-computed server-side scrypt hashes per role (no plaintext role passwords stored in source)
 export const SYSTEM_ROLE_PASSWORD_HASHES: Record<UserRole, string> = {
   customer:
-    '49581c05d5763b72ed60399e7a008c5a:70833a4bccd96895690e5892cd6addf4606519f4893060230741f6a733fc9266f432d819e5e1301a9660c6757037968295541d7c8786e0ba9b6d999c34c8c123',
+    'fd3bf4fe758253462ee6d0be206f51b3:37d1db3d30f69bfd5494d53d0b38100838296c28fba4a3411d3e77cd085536117d5ae27acaf431ccd903b724ab5cbed7e4f06fb3c56d721f4324136065cc83aa',
   kasir:
-    'cebb9e015600ccd10fe9948815071da9:0d1e40994b01ca548ebe30f9fc649dfbfa3edd57be966fd6c42de1882ca949e5baabbe5d38487b2d0da749e87535be7ba9dc57b5369b8245b32c5e7681770af0',
+    'b5ec4e1b5121513a2f3be12a9e9b87af:350d6d54b07c164827c0d748340c48692a514651457ffbb9482c480976b9116fa04a4216d69e86fef6ce4accbd20d52617cbd63ef534ef140d23eb94e4796b5d',
   staff_gudang:
-    '8f6cef35a989ea9639fb4ad37c1cf004:e1594e58a1ea4ff1b3a3360a69d4c64be2171f4805c1ec091da1ee88a8a8df46dcb62f41308a5019c1046214502872b8a2f1294cdc252b380b04c19f57c8f13d',
+    'c813f4341a2e3e7635d2249f3c3464b6:c8a84ddddba73470da96edafd21f5593b5b92b7d58e0a816b0b2d8b49adf6759569c243d43b9d15ab25926d81857f5fa2391b77fc6f001f10bb8c553b559b668',
   owner:
-    '603cffe4387004d4bf80392128ed26ac:bb6cd541d23eea73533f1aa02aee874ca05e093ed2e8294b5868d41fb82c8fd82e8f183ee65aa889dfcc3aae42128354668e118ba9513df7a3b6f6754d01186b',
+    'af8faab958911f386ed0d4baf94a1338:b4a442a9cb4f47ab8d9361965aa611163780c531569db982e5de4980a46aee2c0ed591a6fe7e452681e088fffe7767de1d1437231d3af202570518c9669cc7d5',
   admin:
-    '8e0fd365bb3c0c2cead290f58aa914ee:3557b2c4059c9d4dcd7d41e0f41eed4bc081951d71bed94da4503577eca9ae08087bbf5bfbb5ceef61b88164ad3068e3282371b331ff1d79a1d5768497e8cecf'
+    '365de9b9c33c2cec5dc727010a5210ac:0fcf83f293c1bee69f800851bb3d45281a4f9af39f3f2ce4aa15e3936e8e06668a10a045a1749344d34a568d1786be67ad0395b5371d27c347a06388cdffa258'
 };
 
 const SCHEMA_STATEMENTS = [
@@ -305,13 +305,13 @@ export async function ensureNeonSchemaAndSeed(): Promise<void> {
             );
           }
           await client.query(
-            `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v2', 'true')
+            `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v3', 'true')
              ON CONFLICT (key) DO NOTHING`
           );
         } else {
           // One-time migration: ensure system accounts use dedicated per-role hashes
           const metaRes = await client.query(
-            `SELECT value FROM app_meta WHERE key = 'role_passwords_v2'`
+            `SELECT value FROM app_meta WHERE key = 'role_passwords_v3'`
           );
           if (metaRes.rows.length === 0) {
             for (const acc of SYSTEM_ACCOUNTS) {
@@ -332,7 +332,7 @@ export async function ensureNeonSchemaAndSeed(): Promise<void> {
               );
             }
             await client.query(
-              `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v2', 'true')
+              `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v3', 'true')
                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
             );
           }
