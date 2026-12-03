@@ -59,7 +59,7 @@ interface MonthlyDataPoint {
 }
 
 export const OwnerView: React.FC = () => {
-  const { todaySalesAnalytics, currentUser, orders, products, setCurrentView, switchUserRole } = useStore();
+  const { todaySalesAnalytics, currentUser, orders, products, setCurrentView, requestRoleAccess } = useStore();
   const [chartMetric, setChartMetric] = useState<'revenue' | 'volume'>('revenue');
   const [topProductPage, setTopProductPage] = useState(1);
   const [recentOrderPage, setRecentOrderPage] = useState(1);
@@ -276,10 +276,7 @@ export const OwnerView: React.FC = () => {
 
           {/* Tombol Ke Admin Toko */}
           <button
-            onClick={() => {
-              switchUserRole('admin');
-              setCurrentView('admin');
-            }}
+            onClick={() => requestRoleAccess('admin')}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-500/25 hover:bg-blue-500/40 text-blue-200 font-bold text-xs backdrop-blur-sm transition-all border border-blue-400/30 active:scale-95 cursor-pointer"
             title="Kelola stok dan produk di Admin Toko"
           >

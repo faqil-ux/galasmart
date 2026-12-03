@@ -28,12 +28,14 @@ import {
   insertEmailInDb,
   insertChatMessageInDb,
   registerUserInDb,
+  hashPassword,
   verifyPassword,
+  SYSTEM_ROLE_PASSWORD_HASHES,
   getNeonPool,
   ensureNeonSchemaAndSeed
 } from './src/db/neon.ts';
 import { SYSTEM_ACCOUNTS } from './src/data/initialData.ts';
-import { UserRole } from './src/types/index.ts';
+import { User, UserRole } from './src/types/index.ts';
 
 dotenv.config();
 
@@ -528,32 +530,78 @@ app.get('/api/db/bootstrap', async (req, res) => {
   }
 });
 
-// Issue server-signed session token after credential verification or role portal selection
+// In-memory custom registered users store when Neon DB is not configured
+const inMemoryCustomUsers = new Map<string, { user: User; passwordHash: string }>();
+
+function constantTimeStringEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function getEnvRolePassword(role: UserRole): string | null {
+  const envMap: Record<UserRole, string | undefined> = {
+    customer: process.env.ROLE_PASSWORD_CUSTOMER,
+    kasir: process.env.ROLE_PASSWORD_KASIR,
+    staff_gudang: process.env.ROLE_PASSWORD_GUDANG,
+    owner: process.env.ROLE_PASSWORD_OWNER,
+    admin: process.env.ROLE_PASSWORD_ADMIN
+  };
+  const val = envMap[role]?.trim();
+  return val ? val : null;
+}
+
+function resolveSystemAccount(cleanId: string, selectedRole?: UserRole | null) {
+  if (selectedRole) {
+    return SYSTEM_ACCOUNTS.find(a => a.role === selectedRole) || null;
+  }
+  if (!cleanId) return null;
+
+  const normalizedPhone = cleanId.replace(/[^0-9]/g, '');
+  const exactMatch = SYSTEM_ACCOUNTS.find(
+    acc =>
+      acc.email.toLowerCase() === cleanId ||
+      acc.email.split('@')[0].toLowerCase() === cleanId ||
+      acc.role.toLowerCase() === cleanId ||
+      acc.label.toLowerCase() === cleanId ||
+      (normalizedPhone.length >= 6 && acc.phone.replace(/[^0-9]/g, '') === normalizedPhone)
+  );
+  if (exactMatch) return exactMatch;
+
+  if (cleanId.includes('kasir') || cleanId === 'pos' || cleanId.includes('cashier')) {
+    return SYSTEM_ACCOUNTS.find(a => a.role === 'kasir') || null;
+  }
+  if (cleanId.includes('gudang') || cleanId.includes('staff') || cleanId === 'logistik' || cleanId.includes('warehouse')) {
+    return SYSTEM_ACCOUNTS.find(a => a.role === 'staff_gudang') || null;
+  }
+  if (cleanId.includes('owner') || cleanId.includes('bos') || cleanId.includes('pemilik')) {
+    return SYSTEM_ACCOUNTS.find(a => a.role === 'owner') || null;
+  }
+  if (cleanId.includes('admin')) {
+    return SYSTEM_ACCOUNTS.find(a => a.role === 'admin') || null;
+  }
+  if (cleanId === 'pembeli' || cleanId === 'customer' || cleanId === 'pelanggan') {
+    return SYSTEM_ACCOUNTS.find(a => a.role === 'customer') || null;
+  }
+  return null;
+}
+
+// Issue server-signed session token only after strict per-role or registered account password verification
 app.post('/api/db/session', async (req, res) => {
   try {
-    const { identifier, password, role, userId, mode } = req.body || {};
-
-    if (mode === 'portal_switch') {
-      if (!ALLOWED_ROLES.includes(role)) {
-        return res.status(400).json({ error: 'Peran tidak valid.' });
-      }
-      const sysAcc = SYSTEM_ACCOUNTS.find(a => a.role === role);
-      const token = signSessionToken({
-        userId: sysAcc?.user.id || String(userId || 'guest').slice(0, 128),
-        role
-      });
-      return res.json({ success: true, token, role, user: sysAcc?.user });
-    }
+    const { identifier, password, selectedRole } = req.body || {};
 
     const cleanId = typeof identifier === 'string' ? identifier.trim().toLowerCase() : '';
     const cleanPw = typeof password === 'string' ? password.trim() : '';
+    const requestedRole: UserRole | null = ALLOWED_ROLES.includes(selectedRole) ? (selectedRole as UserRole) : null;
 
     if (!cleanPw) {
-      return res.status(400).json({ error: 'Kata sandi diperlukan.' });
+      return res.status(400).json({ success: false, error: 'Harap masukkan kata sandi akun Anda.' });
     }
 
-    // Check Neon DB users first if configured
-    if (isNeonConfigured() && cleanId) {
+    // 1. Check custom registered account in Neon DB first if identifier is a specific email or phone
+    const looksLikeEmailOrPhone = cleanId.includes('@') || /^[0-9+\-\s]{6,}$/.test(cleanId);
+    if (isNeonConfigured() && looksLikeEmailOrPhone) {
       await ensureNeonSchemaAndSeed();
       const pool = getNeonPool();
       const dbUserRes = await pool.query(
@@ -562,68 +610,149 @@ app.post('/api/db/session', async (req, res) => {
       );
       if (dbUserRes.rows.length > 0) {
         const row = dbUserRes.rows[0];
-        if (row.password_hash && verifyPassword(cleanPw, row.password_hash)) {
-          const userRole = ALLOWED_ROLES.includes(row.role) ? (row.role as UserRole) : 'customer';
-          const token = signSessionToken({ userId: row.id, role: userRole });
-          return res.json({
-            success: true,
-            token,
-            role: userRole,
-            user: {
-              id: row.id,
-              name: row.name,
-              email: row.email,
-              phone: row.phone,
-              role: userRole,
-              address: row.address,
-              is2FAEnabled: Boolean(row.is_2fa_enabled)
-            }
+        const userRole = ALLOWED_ROLES.includes(row.role) ? (row.role as UserRole) : 'customer';
+        const envPw = getEnvRolePassword(userRole);
+        const isSysAccount = SYSTEM_ACCOUNTS.some(acc => acc.user.id === row.id);
+        let passwordValid = false;
+
+        if (isSysAccount && envPw) {
+          passwordValid = constantTimeStringEqual(cleanPw, envPw);
+        } else if (row.password_hash) {
+          passwordValid = verifyPassword(cleanPw, row.password_hash);
+        }
+
+        if (!passwordValid) {
+          return res.status(401).json({
+            success: false,
+            error: `Kata sandi tidak cocok untuk akun ${row.name || cleanId}.`
           });
         }
+
+        if (requestedRole && requestedRole !== userRole) {
+          return res.status(401).json({
+            success: false,
+            error: 'Kata sandi atau akun tersebut bukan untuk peran yang dipilih.'
+          });
+        }
+
+        const token = signSessionToken({ userId: row.id, role: userRole });
+        return res.json({
+          success: true,
+          token,
+          role: userRole,
+          user: {
+            id: row.id,
+            name: row.name,
+            email: row.email,
+            phone: row.phone,
+            role: userRole,
+            address: row.address,
+            is2FAEnabled: Boolean(row.is_2fa_enabled)
+          }
+        });
       }
     }
 
-    // Fallback verify against system accounts
-    const sysMatch = SYSTEM_ACCOUNTS.find(
-      acc =>
-        acc.password === cleanPw &&
-        (!cleanId ||
-          acc.email.toLowerCase() === cleanId ||
-          acc.role.toLowerCase() === cleanId ||
-          acc.email.split('@')[0].toLowerCase() === cleanId)
-    );
-    if (sysMatch) {
-      const token = signSessionToken({ userId: sysMatch.user.id, role: sysMatch.role });
-      return res.json({ success: true, token, role: sysMatch.role, user: sysMatch.user });
+    // 2. Check custom in-memory registered buyers (fallback when Neon DB is not configured)
+    if (looksLikeEmailOrPhone) {
+      const normalizedPhone = cleanId.replace(/[^0-9]/g, '');
+      const memMatch = Array.from(inMemoryCustomUsers.values()).find(
+        entry =>
+          entry.user.email.toLowerCase() === cleanId ||
+          (normalizedPhone.length >= 6 && entry.user.phone.replace(/[^0-9]/g, '') === normalizedPhone)
+      );
+      if (memMatch) {
+        if (!verifyPassword(cleanPw, memMatch.passwordHash)) {
+          return res.status(401).json({
+            success: false,
+            error: 'Kata sandi tidak sesuai dengan akun Anda.'
+          });
+        }
+        const token = signSessionToken({ userId: memMatch.user.id, role: 'customer' });
+        return res.json({ success: true, token, role: 'customer', user: memMatch.user });
+      }
     }
 
-    const token = signSessionToken({
-      userId: typeof userId === 'string' && userId ? userId.slice(0, 128) : `usr-${Date.now()}`,
-      role: 'customer'
+    // 3. Verify against the selected/detected system role account
+    const targetSysAcc = resolveSystemAccount(cleanId, requestedRole);
+    if (targetSysAcc) {
+      const envPw = getEnvRolePassword(targetSysAcc.role);
+      let isValid = false;
+
+      if (envPw) {
+        isValid = constantTimeStringEqual(cleanPw, envPw);
+      } else if (isNeonConfigured()) {
+        await ensureNeonSchemaAndSeed();
+        const pool = getNeonPool();
+        const sysRowRes = await pool.query(
+          'SELECT password_hash FROM users WHERE id = $1 OR LOWER(email) = $2 LIMIT 1',
+          [targetSysAcc.user.id, targetSysAcc.email.toLowerCase()]
+        );
+        const storedHash = sysRowRes.rows[0]?.password_hash || SYSTEM_ROLE_PASSWORD_HASHES[targetSysAcc.role];
+        isValid = verifyPassword(cleanPw, storedHash);
+      } else {
+        isValid = verifyPassword(cleanPw, SYSTEM_ROLE_PASSWORD_HASHES[targetSysAcc.role]);
+      }
+
+      if (!isValid) {
+        return res.status(401).json({
+          success: false,
+          error: `Kata sandi salah untuk peran ${targetSysAcc.label}. Silakan periksa kembali.`
+        });
+      }
+
+      const token = signSessionToken({ userId: targetSysAcc.user.id, role: targetSysAcc.role });
+      return res.json({
+        success: true,
+        token,
+        role: targetSysAcc.role,
+        user: targetSysAcc.user
+      });
+    }
+
+    return res.status(401).json({
+      success: false,
+      error: 'Peran/akun tidak dikenali atau kata sandi salah. Pilih peran lalu masukkan kata sandi yang sesuai.'
     });
-    return res.json({ success: true, token, role: 'customer' });
   } catch (err) {
     console.error('Session creation error:', err);
-    return res.status(500).json({ error: 'Gagal membuat sesi autentikasi.' });
+    return res.status(500).json({ success: false, error: 'Gagal memverifikasi sesi autentikasi.' });
   }
 });
 
-// Register / Update Customer Profile in Neon
+// Register / Update Customer Profile in Neon (or server fallback)
 app.post('/api/db/users/register', async (req, res) => {
   try {
     const { user, password } = req.body || {};
     if (!user || typeof user.name !== 'string' || typeof user.email !== 'string') {
       return res.status(400).json({ error: 'Data pengguna tidak lengkap.' });
     }
-    const safeUser = {
-      ...user,
-      role: 'customer' as UserRole
-    };
-    if (isNeonConfigured()) {
-      await registerUserInDb(safeUser, typeof password === 'string' ? password : 'pembeli123');
+    const cleanPw = typeof password === 'string' ? password.trim() : '';
+    if (cleanPw.length < 6) {
+      return res.status(400).json({ error: 'Kata sandi minimal 6 karakter.' });
     }
+
+    const safeUser: User = {
+      id: typeof user.id === 'string' && user.id ? user.id : `usr-${Date.now()}`,
+      name: user.name.trim(),
+      phone: typeof user.phone === 'string' ? user.phone.trim() : '',
+      email: user.email.trim().toLowerCase(),
+      address: typeof user.address === 'string' ? user.address.trim() : 'DKI Jakarta',
+      role: 'customer',
+      is2FAEnabled: false
+    };
+
+    if (isNeonConfigured()) {
+      await registerUserInDb(safeUser, cleanPw);
+    } else {
+      inMemoryCustomUsers.set(safeUser.email, {
+        user: safeUser,
+        passwordHash: hashPassword(cleanPw)
+      });
+    }
+
     const token = signSessionToken({ userId: safeUser.id, role: 'customer' });
-    return res.json({ success: true, persisted: isNeonConfigured(), token });
+    return res.json({ success: true, persisted: isNeonConfigured(), token, user: safeUser });
   } catch (err) {
     console.error('Register user DB error:', err);
     return res.status(500).json({ error: 'Gagal menyimpan akun pengguna ke database.' });

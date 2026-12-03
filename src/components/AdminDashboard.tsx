@@ -52,7 +52,7 @@ export const AdminDashboard: React.FC = () => {
     deleteCoupon,
     setEditingProduct,
     setIsProductEditModalOpen,
-    switchUserRole,
+    requestRoleAccess,
     setCurrentView,
     currentUser
   } = useStore();
@@ -355,10 +355,7 @@ export const AdminDashboard: React.FC = () => {
           </button>
           
           <button
-            onClick={() => {
-              switchUserRole('owner');
-              setCurrentView('owner');
-            }}
+            onClick={() => requestRoleAccess('owner')}
             className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 font-semibold text-xs transition-colors flex items-center gap-1 cursor-pointer"
             title="Buka Executive Owner Dashboard"
           >

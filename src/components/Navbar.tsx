@@ -41,7 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
     currentView,
     setCurrentView,
     userRole,
-    switchUserRole,
+    requestRoleAccess,
     searchQuery,
     setSearchQuery,
     currentUser,
@@ -49,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
     logoutUser,
     setIsAuthModalOpen,
     setAuthModalMode,
+    setAuthTargetRole,
     setAuthModalNotice,
     setIsEmailViewerOpen,
     comparisonProducts,
@@ -160,12 +161,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
   };
 
   const handleOpenLogin = () => {
+    setAuthTargetRole(null);
     setAuthModalMode('login');
     setAuthModalNotice(null);
     setIsAuthModalOpen(true);
   };
 
   const handleOpenRegister = () => {
+    setAuthTargetRole(null);
     setAuthModalMode('register');
     setAuthModalNotice(null);
     setIsAuthModalOpen(true);
@@ -501,10 +504,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
 
             {/* 2. Executive Owner Dashboard */}
             <button
-              onClick={() => {
-                switchUserRole('owner');
-                setCurrentView('owner');
-              }}
+              onClick={() => requestRoleAccess('owner')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 currentView === 'owner'
                   ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-white shadow-xs ring-1 ring-amber-300/40'
@@ -517,10 +517,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
 
             {/* 3. Admin CRUD */}
             <button
-              onClick={() => {
-                switchUserRole('admin');
-                setCurrentView('admin');
-              }}
+              onClick={() => requestRoleAccess('admin')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 currentView === 'admin'
                   ? 'bg-gradient-to-r from-blue-700 to-sky-600 text-white shadow-xs ring-1 ring-sky-300/40'
@@ -533,10 +530,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
 
             {/* 4. POS Kasir */}
             <button
-              onClick={() => {
-                switchUserRole('kasir');
-                setCurrentView('kasir');
-              }}
+              onClick={() => requestRoleAccess('kasir')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 currentView === 'kasir'
                   ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-xs ring-1 ring-emerald-300/40'
@@ -549,10 +543,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenNotifications }) => {
 
             {/* 5. Staff Gudang */}
             <button
-              onClick={() => {
-                switchUserRole('staff_gudang');
-                setCurrentView('staff_gudang');
-              }}
+              onClick={() => requestRoleAccess('staff_gudang')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                 currentView === 'staff_gudang'
                   ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white shadow-xs ring-1 ring-cyan-300/40'

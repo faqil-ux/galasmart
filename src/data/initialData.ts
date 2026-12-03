@@ -733,7 +733,6 @@ export const INITIAL_OWNER: User = {
 export interface SystemAccount {
   email: string;
   phone: string;
-  password: string;
   role: UserRole;
   user: User;
   label: string;
@@ -744,7 +743,6 @@ export const SYSTEM_ACCOUNTS: SystemAccount[] = [
   {
     email: 'pembeli@galasmart.id',
     phone: '0812-8921-7782',
-    password: 'pembeli123',
     role: 'customer',
     user: INITIAL_USER,
     label: 'Pembeli (Customer)',
@@ -753,7 +751,6 @@ export const SYSTEM_ACCOUNTS: SystemAccount[] = [
   {
     email: 'kasir@galasmart.id',
     phone: '0813-1122-3344',
-    password: 'kasir123',
     role: 'kasir',
     user: INITIAL_KASIR,
     label: 'Kasir (POS Transaksi)',
@@ -762,7 +759,6 @@ export const SYSTEM_ACCOUNTS: SystemAccount[] = [
   {
     email: 'gudang@galasmart.id',
     phone: '0819-4455-6677',
-    password: 'gudang123',
     role: 'staff_gudang',
     user: INITIAL_STAFF_GUDANG,
     label: 'Staff Gudang (CRUD Stok & Barang)',
@@ -771,7 +767,6 @@ export const SYSTEM_ACCOUNTS: SystemAccount[] = [
   {
     email: 'owner@galasmart.id',
     phone: '0812-9999-8888',
-    password: 'owner123',
     role: 'owner',
     user: INITIAL_OWNER,
     label: 'Owner (Grafik Realtime)',
@@ -780,7 +775,6 @@ export const SYSTEM_ACCOUNTS: SystemAccount[] = [
   {
     email: 'admin@galasmart.id',
     phone: '0811-7788-9900',
-    password: 'admin123',
     role: 'admin',
     user: INITIAL_ADMIN,
     label: 'Admin (Akses Penuh Toko)',

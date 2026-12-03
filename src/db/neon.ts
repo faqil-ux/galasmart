@@ -9,6 +9,7 @@ import {
   EmailNotification,
   ChatMessage,
   User,
+  UserRole,
   PriceAlertSubscription
 } from '../types/index.ts';
 import {
@@ -82,7 +83,25 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(keyBuffer, derived);
 }
 
+// Pre-computed server-side scrypt hashes per role (no plaintext role passwords stored in source)
+export const SYSTEM_ROLE_PASSWORD_HASHES: Record<UserRole, string> = {
+  customer:
+    '49581c05d5763b72ed60399e7a008c5a:70833a4bccd96895690e5892cd6addf4606519f4893060230741f6a733fc9266f432d819e5e1301a9660c6757037968295541d7c8786e0ba9b6d999c34c8c123',
+  kasir:
+    'cebb9e015600ccd10fe9948815071da9:0d1e40994b01ca548ebe30f9fc649dfbfa3edd57be966fd6c42de1882ca949e5baabbe5d38487b2d0da749e87535be7ba9dc57b5369b8245b32c5e7681770af0',
+  staff_gudang:
+    '8f6cef35a989ea9639fb4ad37c1cf004:e1594e58a1ea4ff1b3a3360a69d4c64be2171f4805c1ec091da1ee88a8a8df46dcb62f41308a5019c1046214502872b8a2f1294cdc252b380b04c19f57c8f13d',
+  owner:
+    '603cffe4387004d4bf80392128ed26ac:bb6cd541d23eea73533f1aa02aee874ca05e093ed2e8294b5868d41fb82c8fd82e8f183ee65aa889dfcc3aae42128354668e118ba9513df7a3b6f6754d01186b',
+  admin:
+    '8e0fd365bb3c0c2cead290f58aa914ee:3557b2c4059c9d4dcd7d41e0f41eed4bc081951d71bed94da4503577eca9ae08087bbf5bfbb5ceef61b88164ad3068e3282371b331ff1d79a1d5768497e8cecf'
+};
+
 const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -265,7 +284,7 @@ export async function ensureNeonSchemaAndSeed(): Promise<void> {
           }
         }
 
-        // Seed system accounts
+        // Seed system accounts with per-role scrypt hashes
         const userCountRes = await client.query('SELECT COUNT(*)::int AS cnt FROM users');
         if ((userCountRes.rows[0]?.cnt ?? 0) === 0) {
           for (const acc of SYSTEM_ACCOUNTS) {
@@ -280,9 +299,41 @@ export async function ensureNeonSchemaAndSeed(): Promise<void> {
                 acc.user.phone,
                 acc.role,
                 acc.user.address,
-                hashPassword(acc.password),
+                SYSTEM_ROLE_PASSWORD_HASHES[acc.role],
                 Boolean(acc.user.is2FAEnabled)
               ]
+            );
+          }
+          await client.query(
+            `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v2', 'true')
+             ON CONFLICT (key) DO NOTHING`
+          );
+        } else {
+          // One-time migration: ensure system accounts use dedicated per-role hashes
+          const metaRes = await client.query(
+            `SELECT value FROM app_meta WHERE key = 'role_passwords_v2'`
+          );
+          if (metaRes.rows.length === 0) {
+            for (const acc of SYSTEM_ACCOUNTS) {
+              await client.query(
+                `INSERT INTO users (id, name, email, phone, role, address, password_hash, is_2fa_enabled)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                 ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role`,
+                [
+                  acc.user.id,
+                  acc.user.name,
+                  acc.email,
+                  acc.user.phone,
+                  acc.role,
+                  acc.user.address,
+                  SYSTEM_ROLE_PASSWORD_HASHES[acc.role],
+                  Boolean(acc.user.is2FAEnabled)
+                ]
+              );
+            }
+            await client.query(
+              `INSERT INTO app_meta (key, value) VALUES ('role_passwords_v2', 'true')
+               ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
             );
           }
         }

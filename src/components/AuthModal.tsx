@@ -1,25 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   User as UserIcon, 
   ShieldCheck, 
-  Check, 
   LogIn, 
   UserPlus, 
   ArrowRight, 
-  Phone, 
   Mail, 
-  MapPin, 
   Lock, 
   AlertCircle, 
-  CheckCircle2,
   KeyRound,
   Store,
   Receipt,
   Boxes,
   TrendingUp,
   Sparkles,
-  Layers
+  Layers,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { SYSTEM_ACCOUNTS } from '../data/initialData';
@@ -32,20 +30,26 @@ export const AuthModal: React.FC = () => {
     currentUser, 
     updateUserProfile,
     userRole,
+    isLoggedIn,
     loginWithCredentials,
     registerUser,
     authModalMode,
     setAuthModalMode,
+    authTargetRole,
+    setAuthTargetRole,
     authModalNotice,
     setAuthModalNotice,
-    switchUserRole,
+    requestRoleAccess,
     setCurrentView
   } = useStore();
 
-  // Login form state - starts empty without revealing passwords
+  const passwordInputRef = useRef<HTMLInputElement>(null);
+
+  // Login form state - password always starts empty and is never auto-filled
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [detectedRole, setDetectedRole] = useState<{ label: string; role: string; user: any } | null>(null);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [detectedRole, setDetectedRole] = useState<{ label: string; role: UserRole; user: any } | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -53,7 +57,8 @@ export const AuthModal: React.FC = () => {
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regPassword, setRegPassword] = useState('pembeli123');
+  const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [regAddress, setRegAddress] = useState('');
 
   // Profile form state
@@ -62,21 +67,60 @@ export const AuthModal: React.FC = () => {
   const [profPhone, setProfPhone] = useState(currentUser.phone);
   const [profAddress, setProfAddress] = useState(currentUser.address);
 
+  const getRoleDisplayInput = (role: UserRole): string => {
+    if (role === 'customer') return 'Pembeli';
+    if (role === 'kasir') return 'Kasir';
+    if (role === 'staff_gudang') return 'Staff Gudang';
+    if (role === 'owner') return 'Owner';
+    return 'Admin';
+  };
+
   useEffect(() => {
     if (isAuthModalOpen) {
       setProfName(currentUser.name);
       setProfEmail(currentUser.email);
       setProfPhone(currentUser.phone);
       setProfAddress(currentUser.address);
-    }
-  }, [isAuthModalOpen, currentUser]);
+      setShowLoginPassword(false);
+      setShowRegPassword(false);
+      setAuthError(null);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+      if (authModalMode === 'login' && authTargetRole) {
+        const acc = SYSTEM_ACCOUNTS.find(a => a.role === authTargetRole);
+        if (acc) {
+          setLoginIdentifier(getRoleDisplayInput(acc.role));
+          setDetectedRole({ label: acc.label, role: acc.role, user: acc.user });
+          setLoginPassword('');
+          setTimeout(() => passwordInputRef.current?.focus(), 60);
+        }
+      }
+    } else {
+      setLoginPassword('');
+      setShowLoginPassword(false);
+      setShowRegPassword(false);
+    }
+  }, [isAuthModalOpen, authModalMode, authTargetRole, currentUser]);
+
+  const handleCloseModal = () => {
+    setIsAuthModalOpen(false);
+    setAuthModalNotice(null);
+    setAuthTargetRole(null);
+    setAuthError(null);
+    setLoginPassword('');
+    setShowLoginPassword(false);
+    setShowRegPassword(false);
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     setIsSubmitting(true);
 
-    const result = loginWithCredentials(loginIdentifier, loginPassword);
+    const result = await loginWithCredentials(
+      loginIdentifier,
+      loginPassword,
+      detectedRole?.role
+    );
     setIsSubmitting(false);
 
     if (!result.success) {
@@ -84,78 +128,87 @@ export const AuthModal: React.FC = () => {
     }
   };
 
-  // Auto-detect role and fill password automatically as user types "mau login sebagai apa"
+  // Auto-detect role label ONLY as user types "mau login sebagai apa" (never auto-fill password)
   const handleIdentifierChange = (value: string) => {
     setLoginIdentifier(value);
     setAuthError(null);
+    setAuthTargetRole(null);
 
     const val = value.toLowerCase().trim();
     if (!val) {
       setDetectedRole(null);
-      setLoginPassword('');
       return;
     }
 
-    // Role keyword matching
     if (val.includes('kasir') || val === 'pos' || val.includes('cashier')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'kasir');
-      setDetectedRole({ label: 'Kasir (POS Transaksi Kasir)', role: 'kasir', user: acc?.user });
-      setLoginPassword(acc?.password || 'kasir123');
+      setDetectedRole({ label: acc?.label || 'Kasir (POS Transaksi)', role: 'kasir', user: acc?.user });
     } else if (val.includes('gudang') || val.includes('staff') || val === 'logistik' || val.includes('warehouse')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'staff_gudang');
-      setDetectedRole({ label: 'Staff Gudang (Inventaris & Stok)', role: 'staff_gudang', user: acc?.user });
-      setLoginPassword(acc?.password || 'gudang123');
-    } else if (val.includes('owner') || val.includes('bos') || val.includes('pemilik') || val.includes('owner galas')) {
+      setDetectedRole({ label: acc?.label || 'Staff Gudang (CRUD Stok & Barang)', role: 'staff_gudang', user: acc?.user });
+    } else if (val.includes('owner') || val.includes('bos') || val.includes('pemilik')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'owner');
-      setDetectedRole({ label: 'Owner (Pemilik Toko & Laporan)', role: 'owner', user: acc?.user });
-      setLoginPassword(acc?.password || 'owner123');
+      setDetectedRole({ label: acc?.label || 'Owner (Grafik Realtime)', role: 'owner', user: acc?.user });
     } else if (val.includes('admin') || val.includes('administrator') || val.includes('pengelola')) {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'admin');
-      setDetectedRole({ label: 'Administrator Toko & Master Data', role: 'admin', user: acc?.user });
-      setLoginPassword(acc?.password || 'admin123');
-    } else if (val.includes('pembeli') || val.includes('customer') || val.includes('pelanggan') || val.includes('user') || val.includes('belanja')) {
+      setDetectedRole({ label: acc?.label || 'Admin (Akses Penuh Toko)', role: 'admin', user: acc?.user });
+    } else if (val === 'pembeli' || val === 'customer' || val === 'pelanggan') {
       const acc = SYSTEM_ACCOUNTS.find(a => a.role === 'customer');
-      setDetectedRole({ label: 'Pembeli / Pelanggan Toko', role: 'customer', user: acc?.user });
-      setLoginPassword(acc?.password || 'pembeli123');
+      setDetectedRole({ label: acc?.label || 'Pembeli (Customer)', role: 'customer', user: acc?.user });
     } else {
-      // Check system accounts by email or phone match
-      const matchedAcc = SYSTEM_ACCOUNTS.find(acc => 
-        acc.email.toLowerCase() === val || 
-        acc.email.split('@')[0].toLowerCase() === val ||
-        acc.phone.replace(/[^0-9]/g, '') === val.replace(/[^0-9]/g, '')
+      const normalizedPhone = val.replace(/[^0-9]/g, '');
+      const matchedAcc = SYSTEM_ACCOUNTS.find(
+        acc =>
+          acc.email.toLowerCase() === val ||
+          acc.email.split('@')[0].toLowerCase() === val ||
+          (normalizedPhone.length >= 6 && acc.phone.replace(/[^0-9]/g, '') === normalizedPhone)
       );
       if (matchedAcc) {
         setDetectedRole({ label: matchedAcc.label, role: matchedAcc.role, user: matchedAcc.user });
-        setLoginPassword(matchedAcc.password);
       } else {
         setDetectedRole(null);
       }
     }
   };
 
-  const handleSelectRole = (roleKey: string) => {
+  // Selecting a role sets the role target and clears password so only someone who knows it can enter
+  const handleSelectRole = (roleKey: UserRole) => {
     const acc = SYSTEM_ACCOUNTS.find(a => a.role === roleKey);
     if (acc) {
-      setLoginIdentifier(acc.role === 'staff_gudang' ? 'Staff Gudang' : acc.label.replace('Akun Demo ', ''));
+      setAuthTargetRole(acc.role);
+      setLoginIdentifier(getRoleDisplayInput(acc.role));
       setDetectedRole({ label: acc.label, role: acc.role, user: acc.user });
-      setLoginPassword(acc.password);
+      setLoginPassword('');
       setAuthError(null);
+      setTimeout(() => passwordInputRef.current?.focus(), 30);
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError(null);
     if (!regName.trim() || !regPhone.trim()) {
       setAuthError('Harap lengkapi nama dan nomor telepon.');
       return;
     }
-    registerUser({
+    if (regPassword.trim().length < 6) {
+      setAuthError('Kata sandi akun pembeli minimal 6 karakter.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const result = await registerUser({
       name: regName.trim(),
       phone: regPhone.trim(),
       email: regEmail.trim() || `${regPhone.replace(/\D/g, '')}@galasmart.id`,
       address: regAddress.trim() || 'DKI Jakarta',
-      password: regPassword.trim() || 'pembeli123'
+      password: regPassword.trim()
     });
+    setIsSubmitting(false);
+
+    if (!result.success && result.message) {
+      setAuthError(result.message);
+    }
   };
 
   const handleProfileSubmit = (e: React.FormEvent) => {
@@ -174,11 +227,7 @@ export const AuthModal: React.FC = () => {
   return (
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
-      onClick={() => {
-        setIsAuthModalOpen(false);
-        setAuthModalNotice(null);
-        setAuthError(null);
-      }}
+      onClick={handleCloseModal}
     >
       <div 
         className="bg-white dark:bg-[#071329] rounded-3xl max-w-xl w-full p-6 sm:p-7 border border-sky-200 dark:border-sky-900 shadow-2xl relative space-y-5"
@@ -200,17 +249,13 @@ export const AuthModal: React.FC = () => {
               </h3>
               <p className="text-xs text-sky-600 dark:text-sky-400 font-medium">
                 {authModalMode === 'switch_role' 
-                  ? 'Pilih peran untuk langsung membuka dashboard atau kembali ke katalog belanja'
+                  ? 'Pilih peran untuk masuk dengan kata sandi peran masing-masing atau lihat katalog belanja'
                   : 'Satu halaman login untuk semua peran: Pembeli, Kasir, Gudang, Owner & Admin'}
               </p>
             </div>
           </div>
           <button
-            onClick={() => {
-              setIsAuthModalOpen(false);
-              setAuthModalNotice(null);
-              setAuthError(null);
-            }}
+            onClick={handleCloseModal}
             className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -267,7 +312,7 @@ export const AuthModal: React.FC = () => {
           </div>
         )}
 
-        {/* 1. FORM LOGIN DENGAN PENDETEKSI PERAN & AUTO-FILL KATA SANDI (TANPA MENAMPILKAN PASSWORD) */}
+        {/* 1. FORM LOGIN PER ROLE (KATA SANDI WAJIB DIISI MANUAL & TOMBOL MATA) */}
         {authModalMode === 'login' && (
           <div className="space-y-4">
             
@@ -281,7 +326,7 @@ export const AuthModal: React.FC = () => {
                     <span>Mau Login Sebagai Apa?</span>
                   </label>
                   <span className="text-[10px] text-sky-600 dark:text-sky-400 font-medium">
-                    Ketik peran / nama akun
+                    Ketik peran / email akun
                   </span>
                 </div>
                 <div className="relative">
@@ -290,43 +335,43 @@ export const AuthModal: React.FC = () => {
                     type="text"
                     required
                     autoFocus
-                    placeholder="Ketik peran: kasir, gudang, owner, admin, atau pembeli..."
+                    placeholder="Ketik peran: kasir, gudang, owner, admin, pembeli, atau email..."
                     value={loginIdentifier}
                     onChange={(e) => handleIdentifierChange(e.target.value)}
                     className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-[#0c182c] border border-sky-200 dark:border-sky-900 rounded-xl text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
                   />
                 </div>
 
-                {/* Status Deteksi Peran Otomatis */}
+                {/* Status Deteksi Peran */}
                 {detectedRole ? (
-                  <div className="mt-2 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 flex items-center justify-between text-[11px] animate-in fade-in duration-200">
+                  <div className="mt-2 p-2 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300 flex flex-wrap items-center justify-between gap-2 text-[11px] animate-in fade-in duration-200">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Peran Terdeteksi: <span className="underline">{detectedRole.label}</span></span>
+                      <Sparkles className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      <span>Peran Dipilih: <span className="underline">{detectedRole.label}</span></span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 font-mono text-[10px] font-bold">
-                      Password Otomatis Terisi ✓
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-bold">
+                      Isi Kata Sandi Peran
                     </span>
                   </div>
                 ) : loginIdentifier.trim() ? (
                   <p className="mt-1 text-[10px] text-slate-400">
-                    Ketik kata kunci: <em>kasir</em>, <em>gudang</em>, <em>owner</em>, <em>admin</em>, atau <em>pembeli</em>
+                    Ketik peran (<em>kasir</em>, <em>gudang</em>, <em>owner</em>, <em>admin</em>, <em>pembeli</em>) atau email terdaftar Anda
                   </p>
                 ) : null}
               </div>
 
-              {/* Pilihan Cepat Role (Tanpa Menampilkan Password Sama Sekali) */}
+              {/* Pilihan Cepat Role */}
               <div>
                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
-                  Atau Pilih Cepat Peran Toko Galas:
+                  Atau Pilih Peran Toko Galas:
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px]">
                   {[
-                    { key: 'customer', label: 'Pembeli', desc: 'Katalog & Belanja', icon: Store, color: 'hover:border-sky-400 text-sky-700 dark:text-sky-300' },
-                    { key: 'kasir', label: 'Kasir', desc: 'POS Transaksi Kasir', icon: Receipt, color: 'hover:border-emerald-400 text-emerald-700 dark:text-emerald-300' },
-                    { key: 'staff_gudang', label: 'Staff Gudang', desc: 'Inventaris & CRUD', icon: Boxes, color: 'hover:border-cyan-400 text-cyan-700 dark:text-cyan-300' },
-                    { key: 'owner', label: 'Owner', desc: 'Pemilik Toko & Tren', icon: TrendingUp, color: 'hover:border-amber-400 text-amber-700 dark:text-amber-300' },
-                    { key: 'admin', label: 'Admin', desc: 'Sistem & Master Data', icon: ShieldCheck, color: 'hover:border-blue-400 text-blue-700 dark:text-blue-300' },
+                    { key: 'customer' as UserRole, label: 'Pembeli', desc: 'Katalog & Belanja', icon: Store },
+                    { key: 'kasir' as UserRole, label: 'Kasir', desc: 'POS Transaksi Kasir', icon: Receipt },
+                    { key: 'staff_gudang' as UserRole, label: 'Staff Gudang', desc: 'Inventaris & CRUD', icon: Boxes },
+                    { key: 'owner' as UserRole, label: 'Owner', desc: 'Pemilik Toko & Tren', icon: TrendingUp },
+                    { key: 'admin' as UserRole, label: 'Admin', desc: 'Sistem & Master Data', icon: ShieldCheck },
                   ].map(r => {
                     const IconComp = r.icon;
                     const isSelected = detectedRole?.role === r.key;
@@ -354,41 +399,50 @@ export const AuthModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Field 2: Kata Sandi (Otomatis Terisi & Disembunyikan/Masked) */}
+              {/* Field 2: Kata Sandi (Wajib Diisi Manual + Toggle Mata Show/Hide) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center justify-between mb-1 gap-2">
                   <label className="text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-sky-500" />
                     <span>Kata Sandi Akun</span>
                   </label>
-                  {loginPassword ? (
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                      <Check className="w-3 h-3" />
-                      <span>Terisi Otomatis (Aman)</span>
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-slate-400">
-                      Otomatis saat peran dipilih
-                    </span>
-                  )}
+                  <span className="text-[10px] text-slate-400">
+                    Wajib diisi manual sesuai peran
+                  </span>
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-sky-500 absolute left-3 top-3" />
+                  <Lock className="w-4 h-4 text-sky-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type="password"
+                    ref={passwordInputRef}
+                    type={showLoginPassword ? 'text' : 'password'}
                     required
-                    placeholder="Kata sandi akan terisi otomatis sesuai peran..."
+                    autoComplete="current-password"
+                    placeholder="Masukkan kata sandi untuk peran ini..."
                     value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-[#0c182c] border border-sky-200 dark:border-sky-900 rounded-xl text-slate-900 dark:text-white font-mono font-medium focus:outline-none focus:ring-2 focus:ring-sky-500 tracking-widest"
+                    onChange={(e) => {
+                      setLoginPassword(e.target.value);
+                      if (authError) setAuthError(null);
+                    }}
+                    className={`w-full pl-9 pr-10 py-2.5 bg-slate-50 dark:bg-[#0c182c] border border-sky-200 dark:border-sky-900 rounded-xl text-slate-900 dark:text-white font-mono font-medium focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+                      !showLoginPassword && loginPassword ? 'tracking-widest' : ''
+                    }`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(prev => !prev)}
+                    aria-label={showLoginPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                    title={showLoginPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isSubmitting || !loginIdentifier.trim()}
+                disabled={isSubmitting || !loginIdentifier.trim() || !loginPassword.trim()}
                 className="w-full py-3 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-cyan-400 disabled:opacity-50 text-white font-extrabold rounded-xl shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98 mt-2"
               >
                 <LogIn className="w-4 h-4" />
@@ -455,14 +509,30 @@ export const AuthModal: React.FC = () => {
               <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
                 Kata Sandi Akun Pembeli
               </label>
-              <input
-                type="password"
-                required
-                placeholder="Buat kata sandi minimal 6 karakter..."
-                value={regPassword}
-                onChange={(e) => setRegPassword(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-50 dark:bg-[#0c182c] border border-sky-200 dark:border-sky-900 rounded-xl text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
+              <div className="relative">
+                <Lock className="w-4 h-4 text-sky-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showRegPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  placeholder="Buat kata sandi minimal 6 karakter..."
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  className={`w-full pl-9 pr-10 py-2.5 bg-slate-50 dark:bg-[#0c182c] border border-sky-200 dark:border-sky-900 rounded-xl text-slate-900 dark:text-white font-mono font-medium focus:outline-none focus:ring-2 focus:ring-sky-500 ${
+                    !showRegPassword && regPassword ? 'tracking-widest' : ''
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowRegPassword(prev => !prev)}
+                  aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  title={showRegPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -480,10 +550,11 @@ export const AuthModal: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full py-3 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-cyan-400 text-white font-extrabold rounded-xl shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98"
+              disabled={isSubmitting}
+              className="w-full py-3 bg-gradient-to-r from-blue-700 via-sky-600 to-cyan-500 hover:from-blue-600 hover:to-cyan-400 disabled:opacity-50 text-white font-extrabold rounded-xl shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-98"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Daftar & Langsung Berbelanja</span>
+              <span>{isSubmitting ? 'Mendaftarkan Akun...' : 'Daftar & Langsung Berbelanja'}</span>
             </button>
           </form>
         )}
@@ -568,7 +639,7 @@ export const AuthModal: React.FC = () => {
         {authModalMode === 'switch_role' && (
           <div className="space-y-3.5 text-xs">
             <p className="text-slate-500 text-xs leading-relaxed">
-              Pilih portal yang ingin Anda buka. Anda dapat berpindah peran kapan saja tanpa kehilangan data:
+              Pilih portal dashboard yang ingin Anda buka. Akses peran pengelola memerlukan kata sandi khusus per peran:
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -577,12 +648,15 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  switchUserRole('owner');
-                  setCurrentView('owner');
-                  setIsAuthModalOpen(false);
+                  if (isLoggedIn && userRole === 'owner') {
+                    setCurrentView('owner');
+                    setIsAuthModalOpen(false);
+                  } else {
+                    requestRoleAccess('owner');
+                  }
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between group ${
-                  userRole === 'owner'
+                  isLoggedIn && userRole === 'owner'
                     ? 'bg-amber-500/15 border-amber-500/40 ring-2 ring-amber-400/30'
                     : 'bg-white dark:bg-[#0a172c] border-sky-100 dark:border-sky-900/60 hover:border-amber-400/50'
                 }`}
@@ -591,9 +665,13 @@ export const AuthModal: React.FC = () => {
                   <div className="p-2 rounded-xl bg-amber-500/20 text-amber-500">
                     <TrendingUp className="w-5 h-5 text-amber-500" />
                   </div>
-                  {userRole === 'owner' && (
+                  {isLoggedIn && userRole === 'owner' ? (
                     <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-bold text-[10px]">
                       Peran Aktif
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> Sandi
                     </span>
                   )}
                 </div>
@@ -606,7 +684,7 @@ export const AuthModal: React.FC = () => {
                   </p>
                 </div>
                 <div className="mt-3 flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400 text-[11px]">
-                  <span>Buka Dashboard Owner</span>
+                  <span>{isLoggedIn && userRole === 'owner' ? 'Buka Dashboard Owner' : 'Masuk Sebagai Owner'}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -615,12 +693,15 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  switchUserRole('admin');
-                  setCurrentView('admin');
-                  setIsAuthModalOpen(false);
+                  if (isLoggedIn && userRole === 'admin') {
+                    setCurrentView('admin');
+                    setIsAuthModalOpen(false);
+                  } else {
+                    requestRoleAccess('admin');
+                  }
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between group ${
-                  userRole === 'admin'
+                  isLoggedIn && userRole === 'admin'
                     ? 'bg-blue-500/15 border-blue-500/40 ring-2 ring-blue-400/30'
                     : 'bg-white dark:bg-[#0a172c] border-sky-100 dark:border-sky-900/60 hover:border-sky-400/50'
                 }`}
@@ -629,9 +710,13 @@ export const AuthModal: React.FC = () => {
                   <div className="p-2 rounded-xl bg-blue-500/20 text-blue-500">
                     <Layers className="w-5 h-5 text-blue-500" />
                   </div>
-                  {userRole === 'admin' && (
+                  {isLoggedIn && userRole === 'admin' ? (
                     <span className="px-2 py-0.5 rounded-full bg-blue-500 text-white font-bold text-[10px]">
                       Peran Aktif
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> Sandi
                     </span>
                   )}
                 </div>
@@ -644,7 +729,7 @@ export const AuthModal: React.FC = () => {
                   </p>
                 </div>
                 <div className="mt-3 flex items-center gap-1 font-bold text-sky-600 dark:text-sky-400 text-[11px]">
-                  <span>Buka Admin Toko</span>
+                  <span>{isLoggedIn && userRole === 'admin' ? 'Buka Admin Toko' : 'Masuk Sebagai Admin'}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -653,12 +738,15 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  switchUserRole('kasir');
-                  setCurrentView('kasir');
-                  setIsAuthModalOpen(false);
+                  if (isLoggedIn && userRole === 'kasir') {
+                    setCurrentView('kasir');
+                    setIsAuthModalOpen(false);
+                  } else {
+                    requestRoleAccess('kasir');
+                  }
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between group ${
-                  userRole === 'kasir'
+                  isLoggedIn && userRole === 'kasir'
                     ? 'bg-emerald-500/15 border-emerald-500/40 ring-2 ring-emerald-400/30'
                     : 'bg-white dark:bg-[#0a172c] border-sky-100 dark:border-sky-900/60 hover:border-emerald-400/50'
                 }`}
@@ -667,9 +755,13 @@ export const AuthModal: React.FC = () => {
                   <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-500">
                     <Receipt className="w-5 h-5 text-emerald-500" />
                   </div>
-                  {userRole === 'kasir' && (
+                  {isLoggedIn && userRole === 'kasir' ? (
                     <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold text-[10px]">
                       Peran Aktif
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> Sandi
                     </span>
                   )}
                 </div>
@@ -682,7 +774,7 @@ export const AuthModal: React.FC = () => {
                   </p>
                 </div>
                 <div className="mt-3 flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400 text-[11px]">
-                  <span>Buka POS Kasir</span>
+                  <span>{isLoggedIn && userRole === 'kasir' ? 'Buka POS Kasir' : 'Masuk Sebagai Kasir'}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -691,12 +783,15 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  switchUserRole('staff_gudang');
-                  setCurrentView('staff_gudang');
-                  setIsAuthModalOpen(false);
+                  if (isLoggedIn && userRole === 'staff_gudang') {
+                    setCurrentView('staff_gudang');
+                    setIsAuthModalOpen(false);
+                  } else {
+                    requestRoleAccess('staff_gudang');
+                  }
                 }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between group ${
-                  userRole === 'staff_gudang'
+                  isLoggedIn && userRole === 'staff_gudang'
                     ? 'bg-cyan-500/15 border-cyan-500/40 ring-2 ring-cyan-400/30'
                     : 'bg-white dark:bg-[#0a172c] border-sky-100 dark:border-sky-900/60 hover:border-cyan-400/50'
                 }`}
@@ -705,9 +800,13 @@ export const AuthModal: React.FC = () => {
                   <div className="p-2 rounded-xl bg-cyan-500/20 text-cyan-500">
                     <Boxes className="w-5 h-5 text-cyan-500" />
                   </div>
-                  {userRole === 'staff_gudang' && (
+                  {isLoggedIn && userRole === 'staff_gudang' ? (
                     <span className="px-2 py-0.5 rounded-full bg-cyan-500 text-slate-950 font-bold text-[10px]">
                       Peran Aktif
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 font-semibold text-[10px] flex items-center gap-1">
+                      <Lock className="w-2.5 h-2.5" /> Sandi
                     </span>
                   )}
                 </div>
@@ -720,7 +819,7 @@ export const AuthModal: React.FC = () => {
                   </p>
                 </div>
                 <div className="mt-3 flex items-center gap-1 font-bold text-cyan-600 dark:text-cyan-400 text-[11px]">
-                  <span>Buka Stok Gudang</span>
+                  <span>{isLoggedIn && userRole === 'staff_gudang' ? 'Buka Stok Gudang' : 'Masuk Sebagai Gudang'}</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
               </button>
@@ -745,7 +844,6 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  switchUserRole('customer');
                   setCurrentView('store');
                   setIsAuthModalOpen(false);
                 }}
@@ -764,11 +862,11 @@ export const AuthModal: React.FC = () => {
                 }}
                 className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold cursor-pointer"
               >
-                ← Masuk dengan Email / Password Khusus
+                ← Masuk dengan Peran & Kata Sandi
               </button>
               <button
                 type="button"
-                onClick={() => setIsAuthModalOpen(false)}
+                onClick={handleCloseModal}
                 className="px-4 py-2 border border-slate-200 dark:border-slate-800 rounded-xl font-bold cursor-pointer text-slate-600 dark:text-slate-300"
               >
                 Tutup

@@ -20,15 +20,10 @@ import {
   INITIAL_REVIEWS,
   INITIAL_COUPONS,
   INITIAL_USER,
-  INITIAL_ADMIN,
-  INITIAL_KASIR,
-  INITIAL_STAFF_GUDANG,
-  INITIAL_OWNER,
   INITIAL_ORDERS,
   INITIAL_NOTIFICATIONS,
   INITIAL_EMAILS,
-  INITIAL_CHAT,
-  SYSTEM_ACCOUNTS
+  INITIAL_CHAT
 } from '../data/initialData';
 
 export interface TodaySalesAnalytics {
@@ -52,16 +47,29 @@ interface StoreContextType {
   currentUser: User;
   userRole: UserRole;
   switchUserRole: (role: UserRole) => void;
+  requestRoleAccess: (role: UserRole) => void;
   updateUserProfile: (profile: Partial<User>) => void;
   isLoggedIn: boolean;
   loginUser: (emailOrPhone: string, name?: string) => void;
-  loginWithCredentials: (identifier: string, password: string) => { success: boolean; message: string; role?: UserRole };
-  registerUser: (userData: { name: string; phone: string; email: string; address: string; password?: string }) => void;
+  loginWithCredentials: (
+    identifier: string,
+    password: string,
+    selectedRole?: UserRole
+  ) => Promise<{ success: boolean; message: string; role?: UserRole }>;
+  registerUser: (userData: {
+    name: string;
+    phone: string;
+    email: string;
+    address: string;
+    password?: string;
+  }) => Promise<{ success: boolean; message?: string }>;
   logoutUser: () => void;
   isAuthModalOpen: boolean;
   setIsAuthModalOpen: (open: boolean) => void;
   authModalMode: 'login' | 'register' | 'profile' | 'switch_role';
   setAuthModalMode: (mode: 'login' | 'register' | 'profile' | 'switch_role') => void;
+  authTargetRole: UserRole | null;
+  setAuthTargetRole: (role: UserRole | null) => void;
   authModalNotice: string | null;
   setAuthModalNotice: (notice: string | null) => void;
   requestOrderCheckout: () => void;
@@ -248,43 +256,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const toggleDarkMode = () => setDarkMode(prev => !prev);
 
-  // View state: 'store' | 'admin' | 'orders' | 'kasir' | 'staff_gudang' | 'owner'
-  const [currentView, setCurrentView] = useState<'store' | 'admin' | 'orders' | 'kasir' | 'staff_gudang' | 'owner'>(() => {
-    const isLogged = localStorage.getItem('galas_is_logged_in') === 'true';
-    const savedRole = localStorage.getItem('galas_current_role') as UserRole;
-    if (isLogged && savedRole) {
-      if (savedRole === 'kasir') return 'kasir';
-      if (savedRole === 'staff_gudang') return 'staff_gudang';
-      if (savedRole === 'owner') return 'owner';
-      if (savedRole === 'admin') return 'admin';
-    }
-    return 'store';
-  });
+  // View state: always starts on 'store' until elevated staff logs in during the session
+  const [currentView, setCurrentView] = useState<'store' | 'admin' | 'orders' | 'kasir' | 'staff_gudang' | 'owner'>('store');
 
-  // User state
+  // User state: only restore customer session across reloads; elevated roles require fresh password login
   const [userRole, setUserRole] = useState<UserRole>(() => {
     const isLogged = localStorage.getItem('galas_is_logged_in') === 'true';
     const savedRole = localStorage.getItem('galas_current_role') as UserRole;
-    return isLogged && savedRole ? savedRole : 'customer';
+    return isLogged && savedRole === 'customer' ? 'customer' : 'customer';
   });
 
   const [currentUser, setCurrentUser] = useState<User>(() => {
-    const saved = localStorage.getItem('galas_registered_user');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch {
-        return INITIAL_USER;
+    const isLogged = localStorage.getItem('galas_is_logged_in') === 'true';
+    const savedRole = localStorage.getItem('galas_current_role') as UserRole;
+    if (isLogged && savedRole === 'customer') {
+      const saved = localStorage.getItem('galas_registered_user');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch {
+          return INITIAL_USER;
+        }
       }
     }
     return INITIAL_USER;
   });
 
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    return localStorage.getItem('galas_is_logged_in') === 'true';
+    const isLogged = localStorage.getItem('galas_is_logged_in') === 'true';
+    const savedRole = localStorage.getItem('galas_current_role') as UserRole;
+    return isLogged && savedRole === 'customer';
   });
 
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'profile' | 'switch_role'>('login');
+  const [authTargetRole, setAuthTargetRole] = useState<UserRole | null>(null);
   const [authModalNotice, setAuthModalNotice] = useState<string | null>(null);
   const [pendingCheckoutAfterLogin, setPendingCheckoutAfterLogin] = useState<boolean>(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -314,204 +319,110 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  const syncPortalSession = useCallback(async (role: UserRole, userId?: string) => {
-    const res = await dbRequest('/api/db/session', 'POST', {
-      mode: 'portal_switch',
-      role,
-      userId
-    });
-    if (res?.token) {
-      sessionTokenRef.current = res.token;
-    }
-  }, [dbRequest]);
-
-  const switchUserRole = (role: UserRole) => {
-    setUserRole(role);
-    localStorage.setItem('galas_current_role', role);
-    void syncPortalSession(role);
-    if (role === 'admin') {
-      setCurrentUser(INITIAL_ADMIN);
-      setIsLoggedIn(true);
-      localStorage.setItem('galas_is_logged_in', 'true');
-      setCurrentView('admin');
-      triggerPushNotification('Akses Admin Penuh', 'Ruang kendali admin CRUD toko dibuka.', 'system');
-    } else if (role === 'kasir') {
-      setCurrentUser(INITIAL_KASIR);
-      setIsLoggedIn(true);
-      localStorage.setItem('galas_is_logged_in', 'true');
-      setCurrentView('kasir');
-      triggerPushNotification('Mode Kasir Aktif', 'Selamat datang di POS Kasir Toko Galas.', 'system');
-    } else if (role === 'staff_gudang') {
-      setCurrentUser(INITIAL_STAFF_GUDANG);
-      setIsLoggedIn(true);
-      localStorage.setItem('galas_is_logged_in', 'true');
-      setCurrentView('staff_gudang');
-      triggerPushNotification('Mode Staff Gudang Aktif', 'Ruang monitoring & CRUD stok fisik gudang siap.', 'stock');
-    } else if (role === 'owner') {
-      setCurrentUser(INITIAL_OWNER);
-      setIsLoggedIn(true);
-      localStorage.setItem('galas_is_logged_in', 'true');
-      setCurrentView('owner');
-      triggerPushNotification('Mode Owner Aktif', 'Dashboard grafik omset & transaksi hari ini.', 'system');
-    } else {
-      // Customer
-      const savedUser = localStorage.getItem('galas_registered_user');
-      if (savedUser) {
-        try {
-          setCurrentUser(JSON.parse(savedUser));
-        } catch {
-          setCurrentUser(INITIAL_USER);
-        }
-      } else {
-        setCurrentUser(INITIAL_USER);
-      }
-      setCurrentView('store');
-      triggerPushNotification('Mode Belanja Pembeli', 'Jelajahi etalase belanja Toko Galas.', 'promo');
-    }
+  const roleLabelMap: Record<UserRole, string> = {
+    customer: 'Pembeli (Customer)',
+    kasir: 'Kasir (POS Transaksi)',
+    staff_gudang: 'Staff Gudang (Stok & Barang)',
+    owner: 'Owner (Pemilik Toko)',
+    admin: 'Admin (Pengelola Toko)'
   };
 
-  // Password-authenticated Login for all roles in single login portal
-  const loginWithCredentials = (identifier: string, password: string): { success: boolean; message: string; role?: UserRole } => {
-    const cleanId = identifier.trim().toLowerCase();
+  // Navigate directly if already signed into targetRole, otherwise open password login for that role
+  const requestRoleAccess = (role: UserRole) => {
+    if (role === 'customer') {
+      setCurrentView('store');
+      return;
+    }
+
+    if (isLoggedIn && userRole === role && sessionTokenRef.current) {
+      setCurrentView(role);
+      return;
+    }
+
+    setAuthTargetRole(role);
+    setAuthModalMode('login');
+    setAuthModalNotice(`Masukkan kata sandi khusus untuk peran ${roleLabelMap[role]} agar dapat membuka dashboard.`);
+    setIsAuthModalOpen(true);
+  };
+
+  const switchUserRole = (role: UserRole) => {
+    requestRoleAccess(role);
+  };
+
+  // Password-authenticated Login verified strictly on the server per role / user
+  const loginWithCredentials = async (
+    identifier: string,
+    password: string,
+    selectedRole?: UserRole
+  ): Promise<{ success: boolean; message: string; role?: UserRole }> => {
+    const cleanId = identifier.trim();
     const cleanPw = password.trim();
 
     if (!cleanPw) {
       return { success: false, message: 'Harap masukkan kata sandi akun Anda.' };
     }
 
-    // Direct password match detection (pembeli123 -> customer, kasir123 -> kasir, gudang123 -> staff_gudang, owner123 -> owner, admin123 -> admin)
-    const directPasswordMatch = SYSTEM_ACCOUNTS.find(acc => acc.password.toLowerCase() === cleanPw.toLowerCase());
+    try {
+      const res = await fetch('/api/db/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: cleanId,
+          password: cleanPw,
+          selectedRole
+        })
+      });
+      const data = await res.json().catch(() => ({}));
 
-    // 1. Verify against SYSTEM_ACCOUNTS (either by direct role password or by identifier match)
-    let matchSystem = SYSTEM_ACCOUNTS.find(acc => 
-      acc.email.toLowerCase() === cleanId || 
-      acc.phone.replace(/[^0-9]/g, '') === cleanId.replace(/[^0-9]/g, '') ||
-      acc.role.toLowerCase() === cleanId ||
-      acc.email.split('@')[0].toLowerCase() === cleanId
-    );
-
-    // If no identifier provided or identifier didn't match, but password matches one of the 5 roles:
-    if (!matchSystem && directPasswordMatch) {
-      matchSystem = directPasswordMatch;
-    }
-
-    // If identifier was provided and matched a system account, but password differs
-    if (matchSystem) {
-      if (matchSystem.password !== cleanPw && (!directPasswordMatch || directPasswordMatch.role !== matchSystem.role)) {
-        return { 
-          success: false, 
-          message: `Kata sandi tidak cocok untuk akun ${matchSystem.label}.` 
+      if (!res.ok || !data?.success || !data?.user || !data?.token) {
+        return {
+          success: false,
+          message: data?.error || 'Kata sandi atau akun tidak cocok. Silakan periksa kembali.'
         };
       }
 
-      // Valid credentials verified!
-      setCurrentUser(matchSystem.user);
-      setUserRole(matchSystem.role);
+      const verifiedUser: User = data.user;
+      const verifiedRole: UserRole = data.role || verifiedUser.role || 'customer';
+
+      sessionTokenRef.current = data.token;
+      setCurrentUser(verifiedUser);
+      setUserRole(verifiedRole);
       setIsLoggedIn(true);
       localStorage.setItem('galas_is_logged_in', 'true');
-      localStorage.setItem('galas_current_role', matchSystem.role);
-      localStorage.setItem('galas_registered_user', JSON.stringify(matchSystem.user));
+      localStorage.setItem('galas_current_role', verifiedRole);
+      localStorage.setItem('galas_registered_user', JSON.stringify(verifiedUser));
       setIsAuthModalOpen(false);
       setAuthModalNotice(null);
-      void dbRequest('/api/db/session', 'POST', {
-        identifier: cleanId || matchSystem.email,
-        password: cleanPw,
-        userId: matchSystem.user.id
-      }).then(res => {
-        if (res?.token) sessionTokenRef.current = res.token;
-      });
+      setAuthTargetRole(null);
 
-      // Auto-route to respective role page:
-      if (matchSystem.role === 'kasir') {
+      if (verifiedRole === 'kasir') {
         setCurrentView('kasir');
-        triggerPushNotification('Login Kasir Berhasil', `Selamat bertugas di POS Transaksi Kasir, ${matchSystem.user.name}!`, 'system');
-      } else if (matchSystem.role === 'staff_gudang') {
+        triggerPushNotification('Login Kasir Berhasil', `Selamat bertugas di POS Transaksi Kasir, ${verifiedUser.name}!`, 'system');
+      } else if (verifiedRole === 'staff_gudang') {
         setCurrentView('staff_gudang');
-        triggerPushNotification('Login Staff Gudang Berhasil', `Akses CRUD stok & inventaris gudang aktif.`, 'stock');
-      } else if (matchSystem.role === 'owner') {
+        triggerPushNotification('Login Staff Gudang Berhasil', 'Akses CRUD stok & inventaris gudang aktif.', 'stock');
+      } else if (verifiedRole === 'owner') {
         setCurrentView('owner');
-        triggerPushNotification('Login Owner Berhasil', `Memantau khusus grafik penjualan hari ini realtime.`, 'system');
-      } else if (matchSystem.role === 'admin') {
+        triggerPushNotification('Login Owner Berhasil', 'Memantau grafik penjualan & performa Toko Galas realtime.', 'system');
+      } else if (verifiedRole === 'admin') {
         setCurrentView('admin');
-        triggerPushNotification('Login Admin Berhasil', `Ruang kendali toko CRUD siap.`, 'system');
+        triggerPushNotification('Login Admin Berhasil', 'Ruang kendali toko CRUD siap.', 'system');
       } else {
         setCurrentView('store');
-        triggerPushNotification('Selamat Datang', `Halo ${matchSystem.user.name}, selamat berbelanja di Toko Galas!`, 'promo');
+        triggerPushNotification('Selamat Datang', `Halo ${verifiedUser.name}, selamat berbelanja di Toko Galas!`, 'promo');
         if (pendingCheckoutAfterLogin) {
           setPendingCheckoutAfterLogin(false);
           setIsCheckoutOpen(true);
         }
       }
 
-      return { success: true, message: `Berhasil masuk sebagai ${matchSystem.label}!`, role: matchSystem.role };
-    }
-
-    // 2. Verify against dynamic registered customers in localStorage
-    const savedCustomUsers = localStorage.getItem('galas_custom_registered_users');
-    if (savedCustomUsers) {
-      try {
-        const usersList: Array<{ user: User; password: string }> = JSON.parse(savedCustomUsers);
-        const matchCustom = usersList.find(u => 
-          u.user.email.toLowerCase() === cleanId || 
-          u.user.phone.replace(/[^0-9]/g, '') === cleanId.replace(/[^0-9]/g, '')
-        );
-        if (matchCustom) {
-          if (matchCustom.password !== cleanPw) {
-            return { success: false, message: 'Kata sandi tidak sesuai dengan akun Anda.' };
-          }
-          setCurrentUser(matchCustom.user);
-          setUserRole('customer');
-          setIsLoggedIn(true);
-          localStorage.setItem('galas_is_logged_in', 'true');
-          localStorage.setItem('galas_current_role', 'customer');
-          localStorage.setItem('galas_registered_user', JSON.stringify(matchCustom.user));
-          setIsAuthModalOpen(false);
-          setAuthModalNotice(null);
-          setCurrentView('store');
-          triggerPushNotification('Berhasil Masuk', `Selamat datang kembali, ${matchCustom.user.name}!`, 'system');
-          if (pendingCheckoutAfterLogin) {
-            setPendingCheckoutAfterLogin(false);
-            setIsCheckoutOpen(true);
-          }
-          return { success: true, message: `Berhasil masuk sebagai ${matchCustom.user.name}!`, role: 'customer' };
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    }
-
-    // 3. Fallback generic customer login if valid format and password has at least 4 characters
-    if (cleanPw.length >= 4) {
-      const genericUser: User = {
-        id: `usr-${Date.now().toString().slice(-6)}`,
-        name: cleanId.includes('@') ? cleanId.split('@')[0] : 'Pelanggan Toko Galas',
-        email: cleanId.includes('@') ? cleanId : `${cleanId.replace(/[^0-9]/g, '')}@galasmart.id`,
-        phone: !cleanId.includes('@') ? cleanId : '0812-3456-7890',
-        role: 'customer',
-        address: 'DKI Jakarta',
-        is2FAEnabled: false
+      return { success: true, message: `Berhasil masuk sebagai ${verifiedUser.name}!`, role: verifiedRole };
+    } catch {
+      return {
+        success: false,
+        message: 'Gagal menghubungi server autentikasi. Silakan coba beberapa saat lagi.'
       };
-      setCurrentUser(genericUser);
-      setUserRole('customer');
-      setIsLoggedIn(true);
-      localStorage.setItem('galas_is_logged_in', 'true');
-      localStorage.setItem('galas_current_role', 'customer');
-      localStorage.setItem('galas_registered_user', JSON.stringify(genericUser));
-      setIsAuthModalOpen(false);
-      setAuthModalNotice(null);
-      setCurrentView('store');
-      triggerPushNotification('Berhasil Masuk', `Selamat datang di Toko Galas, ${genericUser.name}!`, 'system');
-      if (pendingCheckoutAfterLogin) {
-        setPendingCheckoutAfterLogin(false);
-        setIsCheckoutOpen(true);
-      }
-      return { success: true, message: 'Berhasil masuk sebagai Pelanggan!', role: 'customer' };
     }
-
-    return { 
-      success: false, 
-      message: 'Email atau kata sandi tidak cocok. Silakan periksa kembali atau gunakan kredensial demo.' 
-    };
   };
 
   const loginUser = (emailOrPhone: string, name?: string) => {
@@ -536,55 +447,74 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const registerUser = (userData: { name: string; phone: string; email: string; address: string; password?: string }) => {
+  const registerUser = async (userData: {
+    name: string;
+    phone: string;
+    email: string;
+    address: string;
+    password?: string;
+  }): Promise<{ success: boolean; message?: string }> => {
+    const cleanPassword = (userData.password || '').trim();
+    if (cleanPassword.length < 6) {
+      return { success: false, message: 'Kata sandi akun pembeli minimal 6 karakter.' };
+    }
+
     const newUser: User = {
       id: `usr-${Date.now()}`,
-      name: userData.name,
-      phone: userData.phone,
-      email: userData.email,
-      address: userData.address,
+      name: userData.name.trim(),
+      phone: userData.phone.trim(),
+      email: userData.email.trim().toLowerCase(),
+      address: userData.address.trim() || 'DKI Jakarta',
       role: 'customer',
       is2FAEnabled: false
     };
 
-    // Save custom user with password to localStorage
-    const savedCustomUsers = localStorage.getItem('galas_custom_registered_users');
-    let usersList: Array<{ user: User; password: string }> = [];
-    if (savedCustomUsers) {
-      try {
-        usersList = JSON.parse(savedCustomUsers);
-      } catch {
-        usersList = [];
+    try {
+      const res = await fetch('/api/db/users/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          user: newUser,
+          password: cleanPassword
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return { success: false, message: data?.error || 'Pendaftaran gagal. Silakan periksa data Anda.' };
       }
-    }
-    usersList.push({ user: newUser, password: userData.password || 'pembeli123' });
-    localStorage.setItem('galas_custom_registered_users', JSON.stringify(usersList));
 
-    setIsLoggedIn(true);
-    localStorage.setItem('galas_is_logged_in', 'true');
-    localStorage.setItem('galas_current_role', 'customer');
-    localStorage.setItem('galas_registered_user', JSON.stringify(newUser));
-    setCurrentUser(newUser);
-    setUserRole('customer');
-    setIsAuthModalOpen(false);
-    setAuthModalNotice(null);
-    setCurrentView('store');
-    void dbRequest('/api/db/users/register', 'POST', {
-      user: newUser,
-      password: userData.password || 'pembeli123'
-    }).then(res => {
-      if (res?.token) sessionTokenRef.current = res.token;
-    });
-    triggerPushNotification('Pendaftaran Berhasil', `Akun atas nama ${userData.name} siap digunakan berbelanja!`, 'system');
+      if (data.token) {
+        sessionTokenRef.current = data.token;
+      }
 
-    if (pendingCheckoutAfterLogin) {
-      setPendingCheckoutAfterLogin(false);
-      setIsCheckoutOpen(true);
+      const persistedUser: User = data.user || newUser;
+      setIsLoggedIn(true);
+      localStorage.setItem('galas_is_logged_in', 'true');
+      localStorage.setItem('galas_current_role', 'customer');
+      localStorage.setItem('galas_registered_user', JSON.stringify(persistedUser));
+      setCurrentUser(persistedUser);
+      setUserRole('customer');
+      setIsAuthModalOpen(false);
+      setAuthModalNotice(null);
+      setAuthTargetRole(null);
+      setCurrentView('store');
+      triggerPushNotification('Pendaftaran Berhasil', `Akun atas nama ${persistedUser.name} siap digunakan berbelanja!`, 'system');
+
+      if (pendingCheckoutAfterLogin) {
+        setPendingCheckoutAfterLogin(false);
+        setIsCheckoutOpen(true);
+      }
+
+      return { success: true };
+    } catch {
+      return { success: false, message: 'Gagal menghubungi server untuk mendaftar.' };
     }
   };
 
   const logoutUser = () => {
+    sessionTokenRef.current = null;
     setIsLoggedIn(false);
+    setAuthTargetRole(null);
     localStorage.removeItem('galas_is_logged_in');
     localStorage.removeItem('galas_current_role');
     setCurrentUser({
@@ -2170,11 +2100,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   };
 
-  // Bootstrap Neon PostgreSQL state & obtain initial session token on mount
+  // Bootstrap Neon PostgreSQL state on mount
   useEffect(() => {
     let active = true;
     const initNeonAndSession = async () => {
-      await syncPortalSession(userRole, currentUser?.id);
       const data = await dbRequest(`/api/db/bootstrap?userId=${encodeURIComponent(currentUser?.id || 'guest')}`);
       if (!active || !data?.configured) return;
 
@@ -2224,6 +2153,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentUser,
         userRole,
         switchUserRole,
+        requestRoleAccess,
         updateUserProfile,
         isLoggedIn,
         loginUser,
@@ -2234,6 +2164,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setIsAuthModalOpen,
         authModalMode,
         setAuthModalMode,
+        authTargetRole,
+        setAuthTargetRole,
         authModalNotice,
         setAuthModalNotice,
         requestOrderCheckout,
